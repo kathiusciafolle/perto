@@ -368,7 +368,10 @@ fun ChatScreen(
                     viewerImagePaths = allImagePaths
                     initialViewerIndex = initialIndex
                     showFullScreenImageViewer = true
-                }
+                },
+                // Perto: reações e votos nas enquetes do Mural
+                onReact = { msg, emoji -> viewModel.sendMessage(PertoMessageCodec.reaction(emoji, msg.content)) },
+                onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) }
             )
 
             if (showNotesStrip) {

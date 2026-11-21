@@ -1829,9 +1829,12 @@ fun PrivateChatSheet(
                         forceScrollToBottom = forceScrollToBottom,
                         onScrolledUpChanged = { isUp -> isScrolledUp = isUp },
                         onNicknameClick = { /* handle mention */ },
-                        onMessageLongPress = { /* handle long press */ },
+                        onMessageLongPress = null,
                         onCancelTransfer = { msg -> viewModel.cancelMediaSend(msg.id) },
-                        onImageClick = { _, _, _ -> /* handle image click */ }
+                        onImageClick = { _, _, _ -> /* handle image click */ },
+                        // Perto: segurar uma mensagem da conversa para reagir
+                        onReact = { msg, emoji -> viewModel.sendMessage(PertoMessageCodec.reaction(emoji, msg.content)) },
+                        onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) }
                     )
 
                     // Input section. No divider here: ChatInputSection draws its own fade and

@@ -247,8 +247,24 @@ fun MessagesList(
     onNicknameClick: ((String) -> Unit)? = null,
     onMessageLongPress: ((BitchatMessage) -> Unit)? = null,
     onCancelTransfer: ((BitchatMessage) -> Unit)? = null,
-    onImageClick: ((String, List<String>, Int) -> Unit)? = null
+    onImageClick: ((String, List<String>, Int) -> Unit)? = null,
+    // Perto: reagir a uma mensagem e votar numa enquete (null = desligado).
+    onReact: ((BitchatMessage, String) -> Unit)? = null,
+    onVote: ((PertoPoll, Int) -> Unit)? = null
 ) {
+    // Perto: reações e votos não aparecem sozinhos; viram enfeites das outras mensagens.
+    val pertoExtras = remember(messages) { PertoExtras.build(messages) }
+    @Suppress("NAME_SHADOWING")
+    val messages = remember(messages, pertoExtras) {
+        if (pertoExtras.hiddenIds.isEmpty()) messages else messages.filter { it.id !in pertoExtras.hiddenIds }
+    }
+    var pertoReactTarget by remember(conversationKey) { mutableStateOf<BitchatMessage?>(null) }
+    val pertoLongPress: ((BitchatMessage) -> Unit)? = if (onReact != null) {
+        { m -> if (m.type == BitchatMessageType.Message) pertoReactTarget = m else onMessageLongPress?.invoke(m) }
+    } else {
+        onMessageLongPress
+    }
+
     val resolvedMentionPeerIdentities = mentionPeerIdentities
         ?: rememberMentionPeerIdentities(messages, conversationKey = conversationKey)
 
@@ -383,23 +399,7 @@ fun MessagesList(
                 Modifier
             }
 
-            MessageItem(
-                message = message,
-                messages = messages,
-                currentUserNickname = currentUserNickname,
-                meshService = meshService,
-                mentionPeerIdentities = resolvedMentionPeerIdentities,
-                showSender = !isGrouped,
-                bubbles = bubbles.isBubbles,
-                spamVerdict = spamFlags[message.id],
-                topSpacing = MessageGrouping.topSpacingFor(
-                    isGrouped = isGrouped,
-                    isFirstInList = originalIndex == 0
-                ),
-                onNicknameClick = onNicknameClick,
-                onMessageLongPress = onMessageLongPress,
-                onCancelTransfer = onCancelTransfer,
-                onImageClick = onImageClick,
+            Column(
                 modifier = Modifier
                     // Animates the shift when a neighbour is inserted or removed: this is what
                     // makes the conversation glide up instead of jumping.
@@ -411,8 +411,63 @@ fun MessagesList(
                         fadeOutSpec = MessageFadeOutSpec
                     )
                     .then(entryModifier)
-            )
+            ) {
+                // Perto: enquete aparece como cartão de votação.
+                val poll = pertoExtras.polls[message.id]
+                if (poll != null) {
+                    PertoPollCard(
+                        poll = poll,
+                        sender = message.sender,
+                        votes = pertoExtras.votes[poll.id].orEmpty(),
+                        me = currentUserNickname,
+                        onVote = onVote?.let { vote -> { option: Int -> vote(poll, option) } },
+                        modifier = Modifier.padding(
+                            top = MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = originalIndex == 0)
+                        )
+                    )
+                } else {
+                    MessageItem(
+                        message = message,
+                        messages = messages,
+                        currentUserNickname = currentUserNickname,
+                        meshService = meshService,
+                        mentionPeerIdentities = resolvedMentionPeerIdentities,
+                        showSender = !isGrouped,
+                        bubbles = bubbles.isBubbles,
+                        spamVerdict = spamFlags[message.id],
+                        topSpacing = MessageGrouping.topSpacingFor(
+                            isGrouped = isGrouped,
+                            isFirstInList = originalIndex == 0
+                        ),
+                        onNicknameClick = onNicknameClick,
+                        onMessageLongPress = pertoLongPress,
+                        onCancelTransfer = onCancelTransfer,
+                        onImageClick = onImageClick,
+                    )
+                }
+                // Perto: reações embaixo da mensagem.
+                pertoExtras.reactions[message.id]?.let { reactions ->
+                    PertoReactionChips(
+                        reactions = reactions,
+                        me = currentUserNickname,
+                        alignEnd = bubbles.isBubbles && message.sender == currentUserNickname,
+                        onTap = onReact?.let { react -> { emoji: String -> react(message, emoji) } }
+                    )
+                }
+            }
         }
+    }
+
+    // Perto: segurar uma mensagem abre a escolha de reação.
+    pertoReactTarget?.let { target ->
+        PertoReactionPicker(
+            onPick = { emoji ->
+                pertoReactTarget = null
+                onReact?.invoke(target, emoji)
+            },
+            onMore = onMessageLongPress?.let { more -> { pertoReactTarget = null; more(target) } },
+            onDismiss = { pertoReactTarget = null }
+        )
     }
 }
 
