@@ -329,15 +329,24 @@ fun ChatScreen(
             val showNotesStrip =
                 isMeshTimeline && nearbyNotesRevealed && nearbyNotes.isNotEmpty()
 
+            // Perto: barra do Mural (aviso fixo, check-in, encontros, perguntas, fotos, salas, #temas).
+            val showPertoToolbar = embeddedInTabs && selectedLocationChannel !is ChannelID.Location
+            var pertoToolbarHeight by remember { mutableStateOf(0.dp) }
+            var pertoTag by remember(conversationKey) { mutableStateOf<String?>(null) }
+            val shownMessages = remember(displayMessages, pertoTag) {
+                pertoTag?.let { tag -> displayMessages.filter { tag in PertoMuralCodec.tags(it.content) } } ?: displayMessages
+            }
+            val toolbarSpace = if (showPertoToolbar) pertoToolbarHeight else 0.dp
+
             MessagesList(
-                messages = displayMessages,
+                messages = shownMessages,
                 currentUserNickname = nickname,
                 meshService = viewModel.meshServiceFacade,
                 mentionPeerIdentities = mentionPeerIdentities,
                 modifier = Modifier.fillMaxSize(),
                 conversationKey = conversationKey,
                 contentPadding = PaddingValues(
-                    top = statusBarHeight + headerHeight +
+                    top = statusBarHeight + headerHeight + toolbarSpace +
                         (if (showNotesStrip) notesStripHeight else 0.dp),
                     bottom = composerHeight
                 ),
@@ -401,13 +410,34 @@ fun ChatScreen(
                 pertoCards = pertoCards
             )
 
+            if (showPertoToolbar) {
+                PertoMuralToolbar(
+                    viewModel = viewModel,
+                    messages = displayMessages,
+                    selectedTag = pertoTag,
+                    onSelectTag = { pertoTag = it },
+                    onOpenImages = { paths, index ->
+                        viewerImagePaths = paths
+                        initialViewerIndex = index
+                        showFullScreenImageViewer = true
+                    },
+                    extraChips = { PertoFunChips(viewModel) },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusBarHeight + headerHeight)
+                        .onSizeChanged { size ->
+                            pertoToolbarHeight = with(density) { size.height.toDp() }
+                        },
+                )
+            }
+
             if (showNotesStrip) {
                 NearbyNotesStrip(
                     noteCount = nearbyNotes.size,
                     onClick = { showLocationNotesSheet = true },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = statusBarHeight + headerHeight)
+                        .padding(top = statusBarHeight + headerHeight + toolbarSpace)
                         .onSizeChanged { size ->
                             notesStripHeight = with(density) { size.height.toDp() }
                         },

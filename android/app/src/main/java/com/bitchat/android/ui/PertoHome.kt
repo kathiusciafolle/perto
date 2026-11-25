@@ -544,6 +544,8 @@ private fun previewOf(msg: BitchatMessage, me: String, labels: PreviewLabels): S
         BitchatMessageType.File -> labels.file
         else -> PertoMessageCodec.preview(msg.content)
             ?: PertoCodec.preview(msg.content)
+            ?: PertoMuralCodec.preview(msg.content)
+            ?: PertoFunCodec.preview(msg.content)
             ?: msg.content.replace('\n', ' ')
     }
     return if (msg.sender == me) String.format(labels.youFmt, body) else body

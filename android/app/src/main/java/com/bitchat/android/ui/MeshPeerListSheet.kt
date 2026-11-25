@@ -1909,6 +1909,14 @@ fun PrivateChatSheet(
                             )
                             viewModel.setConversationDraft(peerID, q)
                         },
+                        funChips = {
+                            PertoFunChips(
+                                viewModel = viewModel,
+                                send = { text -> viewModel.sendPrivateChatSheetMessage(peerID, text) },
+                                sendImage = { path -> viewModel.sendImageNote(peerID, null, path) },
+                                allowGame = true,
+                            )
+                        },
                     )
                     ChatInputSection(
                         messageText = messageText,

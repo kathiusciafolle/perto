@@ -223,6 +223,28 @@ object PertoLocal {
         writeMap(K_DRAFTS, drafts)
     }
 
+    // ── Lembretes de encontro e perguntas publicadas (17, 18, 27) ────────────
+    private const val K_REMIND_ON = "reminders_on"
+    private const val K_REMIND_OFF = "reminders_off"
+    private const val K_PUBLISHED = "published_questions"
+
+    private fun set(key: String): Set<String> = prefs?.getStringSet(key, emptySet()).orEmpty()
+    private fun put(key: String, value: Set<String>) {
+        prefs?.edit()?.putStringSet(key, value.toSet())?.apply()
+        bump()
+    }
+
+    fun isReminderOn(id: String) = id in set(K_REMIND_ON)
+    /** A pessoa desligou o lembrete automático deste encontro. */
+    fun isReminderOff(id: String) = id in set(K_REMIND_OFF)
+    fun setReminder(id: String, on: Boolean) {
+        put(K_REMIND_ON, if (on) set(K_REMIND_ON) + id else set(K_REMIND_ON) - id)
+        put(K_REMIND_OFF, if (on) set(K_REMIND_OFF) - id else set(K_REMIND_OFF) + id)
+    }
+
+    fun isPublished(id: String) = id in set(K_PUBLISHED)
+    fun setPublished(id: String) = put(K_PUBLISHED, set(K_PUBLISHED) + id)
+
     /** Usado no "Apagar tudo". */
     fun clearAll(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()

@@ -309,6 +309,7 @@ fun PertoComposerBar(
     showQuickReplies: Boolean,
     onQuickReply: (String) -> Unit,
     modifier: Modifier = Modifier,
+    funChips: (@Composable RowScope.() -> Unit)? = null,
 ) {
     if (replyTo == null && !showQuickReplies) return
     val quick = listOf(
@@ -359,6 +360,7 @@ fun PertoComposerBar(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                funChips?.invoke(this)
                 quick.forEach { q ->
                     SuggestionChip(onClick = { onQuickReply(q) }, label = { Text(q, fontSize = 12.sp) })
                 }
