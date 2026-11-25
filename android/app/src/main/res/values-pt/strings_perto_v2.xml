@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Perto: textos dos recursos novos (atualização pelo app e os 50 recursos). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="perto_settings_updates">Atualizações</string>
+    <string name="perto_update_current">Você está na versão %1$s.</string>
+    <string name="perto_update_auto">Avisar quando sair versão nova</string>
+    <string name="perto_update_auto_hint">Quando tiver internet, o Perto confere no GitHub se saiu versão nova.</string>
+    <string name="perto_update_check_now">Procurar atualização agora</string>
+</resources>

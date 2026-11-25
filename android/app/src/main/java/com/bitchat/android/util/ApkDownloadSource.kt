@@ -47,7 +47,7 @@ internal object DefaultApkDownloadSources {
         ApkDownloadSource(
             id = GITHUB_ID,
             displayName = "GitHub Releases",
-            // Perto: o APK universal oficial do Perto (assinado com a chave do Perto).
+            // Perto: baixa o APK universal das releases do próprio Perto (não do bitchat).
             latestApkUrls = listOf(
                 "https://github.com/kathiusciafolle/perto/releases/latest/download/Perto.apk"
             )

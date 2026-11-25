@@ -23,6 +23,7 @@ class ApkDownloadSourceTest {
 
     @Test
     fun `default source downloads the stable latest universal asset directly`() {
+        // Perto: o APK compartilhado vem das releases do Perto.
         assertEquals(
             listOf("https://github.com/kathiusciafolle/perto/releases/latest/download/Perto.apk"),
             DefaultApkDownloadSources.all.single().latestApkUrls

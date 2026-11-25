@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Perto: texts for the newer features (in-app update and the 50 features). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="perto_settings_updates">Updates</string>
+    <string name="perto_update_current">You are on version %1$s.</string>
+    <string name="perto_update_auto">Tell me when a new version is out</string>
+    <string name="perto_update_auto_hint">When there is internet, Perto checks GitHub for a new version.</string>
+    <string name="perto_update_check_now">Check for updates now</string>
+</resources>
