@@ -1419,7 +1419,8 @@ private fun AcharAmigoDialog(viewModel: ChatViewModel, peerID: String, onDismiss
     val beeper = remember { PertoBeeper() }
     DisposableEffect(Unit) { onDispose { beeper.release() } }
     var pinged by remember { mutableStateOf(false) }
-    val findMeText = stringResource(R.string.perto_findme_request, viewModel.nickname.value)
+    val myNick by viewModel.nickname.collectAsStateWithLifecycle()
+    val findMeText = stringResource(R.string.perto_findme_request, myNick)
 
     // Vibra (e apita) mais rápido e mais forte quanto mais perto.
     LaunchedEffect(Unit) {

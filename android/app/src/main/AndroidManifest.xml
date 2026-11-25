@@ -64,6 +64,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Perto: abrir o instalador do Android com a versão nova baixada pelo próprio app -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Perto: abrir o app com a digital (bloqueio do app) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     
     <!-- Hardware features -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
