@@ -52,6 +52,7 @@ object PertoPrefs {
             .getOrDefault(PertoAccent.Roxo)
         _muralHours.value = p.getInt(KEY_MURAL_HOURS, 0)
         _autoUpdateCheck.value = p.getBoolean(KEY_AUTO_UPDATE, true)
+        _compactList.value = p.getBoolean(KEY_COMPACT, false)
         _quiet.value = p.getBoolean(KEY_QUIET, false)
         val seen = context.applicationContext.getSharedPreferences(LAST_SEEN_PREFS, Context.MODE_PRIVATE)
         _lastSeen.value = seen.all.mapNotNull { (fp, v) ->
@@ -75,6 +76,17 @@ object PertoPrefs {
     }
 
     fun muralLabel(hours: Int): String = if (hours == 0) "Sempre" else "${hours}h"
+
+    // ── Visual ───────────────────────────────────────────────────────────────
+    private const val KEY_COMPACT = "compact_list"
+    private val _compactList = MutableStateFlow(false)
+    /** Lista de conversas em modo compacto (38). */
+    val compactList: StateFlow<Boolean> = _compactList
+
+    fun setCompactList(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_COMPACT, value).apply()
+        _compactList.value = value
+    }
 
     // ── Atualizações ─────────────────────────────────────────────────────────
     private const val KEY_AUTO_UPDATE = "auto_update_check"

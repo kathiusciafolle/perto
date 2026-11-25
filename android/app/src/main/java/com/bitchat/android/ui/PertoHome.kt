@@ -19,6 +19,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -520,6 +526,13 @@ private data class ConversaItem(
     val favorite: Boolean,
     /** Nome e textos da conversa em minúsculas, para a busca. */
     val searchText: String,
+    val pinned: Boolean = false,
+    val muted: Boolean = false,
+    val archived: Boolean = false,
+    /** Identidade estável (para o apelido). */
+    val identity: String = key,
+    /** Nome que a rede mostra (sem apelido). */
+    val networkName: String = name,
 )
 
 private class PreviewLabels(val audio: String, val photo: String, val file: String, val youFmt: String)
@@ -529,7 +542,9 @@ private fun previewOf(msg: BitchatMessage, me: String, labels: PreviewLabels): S
         BitchatMessageType.Audio -> labels.audio
         BitchatMessageType.Image -> labels.photo
         BitchatMessageType.File -> labels.file
-        else -> PertoMessageCodec.preview(msg.content) ?: msg.content.replace('\n', ' ')
+        else -> PertoMessageCodec.preview(msg.content)
+            ?: PertoCodec.preview(msg.content)
+            ?: msg.content.replace('\n', ' ')
     }
     return if (msg.sender == me) String.format(labels.youFmt, body) else body
 }
@@ -543,7 +558,15 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
     val favorites by viewModel.favoritePeers.collectAsStateWithLifecycle()
     val fingerprints by viewModel.peerFingerprints.collectAsStateWithLifecycle()
     val me by viewModel.nickname.collectAsStateWithLifecycle()
+    val summaries by viewModel.conversations.collectAsStateWithLifecycle()
+    val localRev by PertoLocal.revision.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var menuFor by remember { mutableStateOf<ConversaItem?>(null) }
+    var aliasFor by remember { mutableStateOf<ConversaItem?>(null) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var showSaved by remember { mutableStateOf(false) }
+    val pinnedKeys = remember(summaries) { summaries.filter { it.isPinned }.flatMap { it.identityAliases + it.conversationID.lowercase() }.toSet() }
+    val mutedKeys = remember(summaries) { summaries.filter { it.isMuted }.flatMap { it.identityAliases + it.conversationID.lowercase() }.toSet() }
 
     val labels = PreviewLabels(
         audio = stringResource(R.string.perto_audio),
@@ -553,7 +576,7 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
     )
     val yesterday = stringResource(R.string.perto_yesterday)
 
-    val items = remember(privateChats, unread, nicknames, connected, favorites, fingerprints, me, labels.youFmt) {
+    val items = remember(privateChats, unread, nicknames, connected, favorites, fingerprints, me, labels.youFmt, pinnedKeys, mutedKeys, localRev) {
         // As conversas de amigos fixos usam um ID de contato (da chave de criptografia), não o
         // ID de quem está no alcance agora. Este mapa liga um ao outro.
         val conversaParaPeer = connected.associateBy { pid ->
@@ -564,19 +587,27 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
             .filter { it.value.isNotEmpty() }
             .map { (key, msgs) ->
                 // Reações e votos não contam como "última mensagem".
-                val visiveis = msgs.filterNot { it.type == BitchatMessageType.Message && PertoMessageCodec.isHidden(it.content) }
+                val visiveis = msgs.filterNot {
+                    it.type == BitchatMessageType.Message &&
+                        (PertoMessageCodec.isHidden(it.content) || PertoCodec.isHidden(it.content))
+                }.filterNot { PertoLocal.isDeleted(it.id) }
                     .ifEmpty { msgs }
                 val last = visiveis.maxBy { it.timestamp.time }
                 val contato = runCatching { com.bitchat.android.services.ContactDirectory.resolve(key) }.getOrNull()
                 val peer = conversaParaPeer[key]
                     ?: key.takeIf { it in connected }
                     ?: contato?.meshPeerID?.takeIf { it in connected }
-                val name = peer?.let { nicknames[it] }
+                val networkName = peer?.let { nicknames[it] }
                     ?: nicknames[key]
                     ?: contato?.displayName?.takeIf { it.isNotBlank() }
                     ?: msgs.lastOrNull { it.sender != me && it.sender.isNotBlank() }?.sender
                     ?: msgs.firstNotNullOfOrNull { it.recipientNickname }
                     ?: key.take(8)
+                val identity = (peer?.let { fingerprints[it] }
+                    ?: runCatching { com.bitchat.android.services.ContactIdentityResolver.fingerprintFromContactConversationId(key) }.getOrNull()
+                    ?: key).lowercase()
+                val name = PertoLocal.alias(identity) ?: networkName
+                val k = key.lowercase()
                 val unreadCount = if (key in unread) {
                     msgs.sortedBy { it.timestamp.time }
                         .takeLastWhile { it.sender != me }
@@ -592,12 +623,21 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
                     favorite = (peer ?: key).let { fingerprints[it] }?.let { it in favorites } == true ||
                         contato?.isMutualFavorite == true ||
                         com.bitchat.android.services.ContactIdentityResolver.isContactConversationId(key),
-                    searchText = (listOf(name) + visiveis.filter { it.type == BitchatMessageType.Message }.map { it.content })
+                    searchText = (listOf(name, networkName) + visiveis.filter { it.type == BitchatMessageType.Message }.map { it.content })
                         .joinToString("\n")
                         .lowercase(),
+                    pinned = k in pinnedKeys,
+                    muted = k in mutedKeys,
+                    archived = PertoLocal.isArchived(k),
+                    identity = identity,
+                    networkName = networkName,
                 )
             }
-            .sortedWith(compareByDescending<ConversaItem> { it.favorite }.thenByDescending { it.time.time })
+            .sortedWith(
+                compareByDescending<ConversaItem> { it.pinned }
+                    .thenByDescending { it.favorite }
+                    .thenByDescending { it.time.time }
+            )
     }
 
     if (items.isEmpty()) {
@@ -610,26 +650,36 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
         return
     }
 
+    val compact by PertoPrefs.compactList.collectAsStateWithLifecycle()
     val q = query.trim().lowercase()
-    val filtered = if (q.isEmpty()) items else items.filter { q in it.searchText }
-    val favoritos = filtered.filter { it.favorite }
-    val outros = filtered.filterNot { it.favorite }
+    val searched = if (q.isEmpty()) items else items.filter { q in it.searchText }
+    // Na busca as arquivadas também aparecem; fora dela ficam no fim, recolhidas.
+    val filtered = if (q.isEmpty()) searched.filterNot { it.archived } else searched
+    val arquivadas = if (q.isEmpty()) searched.filter { it.archived } else emptyList()
+    val favoritos = filtered.filter { it.favorite || it.pinned }
+    val outros = filtered.filterNot { it.favorite || it.pinned }
+    val open = { c: ConversaItem -> viewModel.showPrivateChatSheet(c.key) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = WindowInsets.navigationBars.asPaddingValues()
     ) {
         item(key = "busca") {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(stringResource(R.string.perto_search_hint)) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(stringResource(R.string.perto_search_hint)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
+                )
+                IconButton(onClick = { showSaved = true }) {
+                    Icon(Icons.Outlined.BookmarkBorder, contentDescription = stringResource(R.string.perto_saved_title))
+                }
+            }
         }
         if (filtered.isEmpty()) {
             item(key = "nada") {
@@ -644,14 +694,94 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
         if (favoritos.isNotEmpty()) {
             item { SectionLabel(stringResource(R.string.perto_section_friends)) }
             items(favoritos, key = { "f-" + it.key }) { c ->
-                ConversaRow(c, yesterday) { viewModel.showPrivateChatSheet(c.key) }
+                ConversaRow(c, yesterday, compact, onLongClick = { menuFor = c }) { open(c) }
             }
             if (outros.isNotEmpty()) item { SectionLabel(stringResource(R.string.perto_section_others)) }
         }
         items(outros, key = { it.key }) { c ->
-            ConversaRow(c, yesterday) { viewModel.showPrivateChatSheet(c.key) }
+            ConversaRow(c, yesterday, compact, onLongClick = { menuFor = c }) { open(c) }
+        }
+        if (arquivadas.isNotEmpty()) {
+            item(key = "arquivadas") {
+                val unreadArch = arquivadas.sumOf { it.unread }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { showArchived = !showArchived }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.Archive, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.perto_archived_section, arquivadas.size),
+                        modifier = Modifier.weight(1f),
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (unreadArch > 0) {
+                        Badge(containerColor = Laranja, contentColor = LaranjaEscuro) { Text("$unreadArch") }
+                    }
+                }
+            }
+            if (showArchived) {
+                items(arquivadas, key = { "a-" + it.key }) { c ->
+                    ConversaRow(c, yesterday, compact, onLongClick = { menuFor = c }) { open(c) }
+                }
+            }
         }
     }
+
+    // Segurar uma conversa: fixar, silenciar, apelido, arquivar (3, 4, 5, 10).
+    menuFor?.let { c ->
+        AlertDialog(
+            onDismissRequest = { menuFor = null },
+            title = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column {
+                    SettingAction(stringResource(if (c.pinned) R.string.perto_conv_unpin else R.string.perto_conv_pin)) {
+                        menuFor = null; viewModel.toggleConversationPinned(c.key)
+                    }
+                    SettingAction(stringResource(if (c.muted) R.string.perto_conv_unmute else R.string.perto_conv_mute)) {
+                        menuFor = null; viewModel.toggleConversationMuted(c.key)
+                    }
+                    SettingAction(stringResource(R.string.perto_conv_alias)) { menuFor = null; aliasFor = c }
+                    SettingAction(stringResource(if (c.archived) R.string.perto_conv_unarchive else R.string.perto_conv_archive)) {
+                        menuFor = null; PertoLocal.setArchived(c.key, !c.archived)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { menuFor = null }) { Text(stringResource(R.string.perto_close)) } }
+        )
+    }
+
+    aliasFor?.let { c ->
+        var text by remember(c.key) { mutableStateOf(PertoLocal.alias(c.identity).orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { aliasFor = null },
+            title = { Text(stringResource(R.string.perto_conv_alias)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(30) },
+                        label = { Text(stringResource(R.string.perto_alias_label)) },
+                        placeholder = { Text(c.networkName) },
+                        singleLine = true
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.perto_conv_alias_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { PertoLocal.setAlias(c.identity, text); aliasFor = null }) {
+                    Text(stringResource(R.string.perto_save))
+                }
+            },
+            dismissButton = { TextButton(onClick = { aliasFor = null }) { Text(stringResource(R.string.perto_cancel)) } }
+        )
+    }
+
+    if (showSaved) PertoSavedMessagesDialog(onDismiss = { showSaved = false })
 }
 
 @Composable
@@ -698,22 +828,37 @@ private fun Avatar(name: String, size: Dp, online: Boolean = false, seed: String
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ConversaRow(c: ConversaItem, yesterday: String, onClick: () -> Unit) {
+private fun ConversaRow(
+    c: ConversaItem,
+    yesterday: String,
+    compact: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = if (compact) 5.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Avatar(c.name, 50.dp, online = c.online, seed = c.key)
+        Avatar(c.name, if (compact) 36.dp else 50.dp, online = c.online, seed = c.key)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (c.favorite) {
                     Icon(Icons.Outlined.Star, null, tint = Laranja, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(3.dp))
+                }
+                if (c.pinned) {
+                    Icon(Icons.Outlined.PushPin, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                }
+                if (c.muted) {
+                    Icon(Icons.Outlined.NotificationsOff, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(3.dp))
                 }
                 Text(
@@ -1323,6 +1468,7 @@ private fun PertoSettingsDialog(
                         confirmPanic = false
                         onDismiss()
                         PertoPrefs.clearLastSeen(context)
+                        PertoLocal.clearAll(context)
                         viewModel.panicClearAllData()
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)

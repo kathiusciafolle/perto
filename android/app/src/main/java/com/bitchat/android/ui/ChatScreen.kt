@@ -106,11 +106,32 @@ fun ChatScreen(
     var forceScrollToBottom by remember { mutableStateOf(false) }
     var isScrolledUp by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedPrivatePeer) {
+    // Perto: responder citando e encaminhar.
+    var pertoReplyTo by remember { mutableStateOf<BitchatMessage?>(null) }
+    var pertoForward by remember { mutableStateOf<BitchatMessage?>(null) }
+
+    LaunchedEffect(selectedPrivatePeer, currentChannel) {
         messageText = TextFieldValue(
             selectedPrivatePeer
                 ?.let(viewModel::conversationDraft)
-                .orEmpty()
+                // Perto: o Mural e as salas também guardam o rascunho.
+                ?: PertoLocal.draft(currentChannel?.let { "channel:$it" } ?: "mesh")
+        )
+        pertoReplyTo = null
+    }
+    val pertoCards: PertoCardRenderer? = rememberPertoCards(viewModel)
+    val pertoCtx = LocalContext.current
+    pertoForward?.let { msg ->
+        PertoForwardDialog(
+            viewModel = viewModel,
+            onPick = { target ->
+                pertoForward = null
+                val text = PertoCodec.forward(msg.sender, msg.content)
+                if (target == null) viewModel.sendPertoMuralMessage(text)
+                else viewModel.sendPertoPrivateMessage(target, text)
+                android.widget.Toast.makeText(pertoCtx, pertoCtx.getString(R.string.perto_forward_sent), android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { pertoForward = null }
         )
     }
 
@@ -371,7 +392,13 @@ fun ChatScreen(
                 },
                 // Perto: reações e votos nas enquetes do Mural
                 onReact = { msg, emoji -> viewModel.sendMessage(PertoMessageCodec.reaction(emoji, msg.content)) },
-                onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) }
+                onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) },
+                pertoKey = conversationKey,
+                pertoWhere = currentChannel ?: stringResource(R.string.perto_tab_board),
+                onPertoSend = { text -> viewModel.sendMessage(text) },
+                onReply = { msg -> pertoReplyTo = msg },
+                onForward = { msg -> pertoForward = msg },
+                pertoCards = pertoCards
             )
 
             if (showNotesStrip) {
@@ -395,25 +422,47 @@ fun ChatScreen(
         }
     }
 
-    ChatInputSection(
+    Column(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .onSizeChanged { size ->
                 composerHeight = with(density) { size.height.toDp() }
-            },
+            }
+    ) {
+    PertoComposerBar(
+        replyTo = pertoReplyTo,
+        onCancelReply = { pertoReplyTo = null },
+        // As respostas rápidas ficam nas conversas privadas; no Mural elas atrapalhariam.
+        showQuickReplies = false,
+        onQuickReply = { q -> messageText = TextFieldValue(q, TextRange(q.length)) },
+    )
+    ChatInputSection(
+        modifier = Modifier,
         messageText = messageText,
         onMessageTextChange = { newText: TextFieldValue ->
             messageText = newText
             viewModel.setConversationDraft(selectedPrivatePeer, newText.text)
+            if (selectedPrivatePeer == null) {
+                PertoLocal.setDraft(currentChannel?.let { "channel:$it" } ?: "mesh", newText.text)
+            }
             viewModel.updateCommandSuggestions(newText.text)
             viewModel.updateMentionSuggestions(newText.text)
         },
         onSend = {
             if (messageText.text.trim().isNotEmpty()) {
-                viewModel.sendMessage(messageText.text.trim()) { accepted ->
+                val typed = messageText.text.trim()
+                val reply = pertoReplyTo
+                val outgoing = if (reply != null && !typed.startsWith("/")) {
+                    PertoCodec.reply(reply, reply.content, typed)
+                } else typed
+                viewModel.sendMessage(outgoing) { accepted ->
                     if (accepted) {
                         messageText = TextFieldValue("")
+                        pertoReplyTo = null
                         viewModel.setConversationDraft(selectedPrivatePeer, "")
+                        if (selectedPrivatePeer == null) {
+                            PertoLocal.setDraft(currentChannel?.let { "channel:$it" } ?: "mesh", "")
+                        }
                         // Clearing the field in code does not run onMessageTextChange,
                         // so the popups have to be dismissed here.
                         viewModel.clearSuggestions()
@@ -462,6 +511,7 @@ fun ChatScreen(
                 colorScheme = colorScheme,
                 showMediaButtons = showMediaButtons
             )
+    }
           }
         }
 

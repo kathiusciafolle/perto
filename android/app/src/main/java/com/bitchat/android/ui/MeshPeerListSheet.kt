@@ -1734,14 +1734,17 @@ fun PrivateChatSheet(
         !isConnected && favoriteRelationship?.isMutual == true && favoriteRelationship.peerNostrPublicKey != null
 
     // Compute display name and title text reactively
-    val displayName = remember(peerID, peerNicknames, favoriteRelationship) {
-        peerNicknames[peerID]
+    val pertoRev by PertoLocal.revision.collectAsStateWithLifecycle()
+    val displayName = remember(peerID, peerNicknames, favoriteRelationship, pertoRev) {
+        // Perto: o apelido que a pessoa deu vem primeiro.
+        PertoLocal.alias(pertoIdentityOf(viewModel, peerID))
+            ?: peerNicknames[peerID]
             ?: activeMeshPeerID?.let { peerNicknames[it] }
             ?: contactResolution.displayName
             ?: favoriteRelationship?.peerNickname?.takeIf { it.isNotBlank() && !it.equals("Unknown", ignoreCase = true) }
             ?: viewModel.resolvePeerDisplayNameForFingerprint(peerID)
     }
-    val titleText = remember(peerID, peerNicknames, favoriteRelationship) {
+    val titleText = remember(peerID, peerNicknames, favoriteRelationship, displayName) {
         if (isNostrPeer) {
             val gh = GeohashConversationRegistry.get(peerID) ?: "geohash"
             val fullPubkey = GeohashAliasRegistry.get(peerID) ?: ""
@@ -1838,6 +1841,28 @@ fun PrivateChatSheet(
                     // Messages list
                     var forceScrollToBottom by remember { mutableStateOf(false) }
                     var isScrolledUp by remember { mutableStateOf(false) }
+                    // Perto: responder citando e encaminhar.
+                    var pertoReplyTo by remember(peerID) { mutableStateOf<com.bitchat.android.model.BitchatMessage?>(null) }
+                    var pertoForward by remember(peerID) { mutableStateOf<com.bitchat.android.model.BitchatMessage?>(null) }
+                    val pertoCtx = androidx.compose.ui.platform.LocalContext.current
+                    val pertoCards = rememberPertoCards(viewModel)
+                    pertoForward?.let { msg ->
+                        PertoForwardDialog(
+                            viewModel = viewModel,
+                            onPick = { target ->
+                                pertoForward = null
+                                val text = PertoCodec.forward(msg.sender, msg.content)
+                                if (target == null) viewModel.sendPertoMuralMessage(text)
+                                else viewModel.sendPertoPrivateMessage(target, text)
+                                android.widget.Toast.makeText(
+                                    pertoCtx,
+                                    pertoCtx.getString(R.string.perto_forward_sent),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onDismiss = { pertoForward = null }
+                        )
+                    }
 
                     MessagesList(
                         messages = messages,
@@ -1853,7 +1878,13 @@ fun PrivateChatSheet(
                         onImageClick = { _, _, _ -> /* handle image click */ },
                         // Perto: segurar uma mensagem da conversa para reagir
                         onReact = { msg, emoji -> viewModel.sendMessage(PertoMessageCodec.reaction(emoji, msg.content)) },
-                        onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) }
+                        onVote = { poll, option -> viewModel.sendMessage(PertoMessageCodec.vote(poll, option)) },
+                        pertoKey = "dm:" + conversationID.lowercase(),
+                        pertoWhere = titleText,
+                        onPertoSend = { text -> viewModel.sendPrivateChatSheetMessage(peerID, text) },
+                        onReply = { msg -> pertoReplyTo = msg },
+                        onForward = { msg -> pertoForward = msg },
+                        pertoCards = pertoCards
                     )
 
                     // Input section. No divider here: ChatInputSection draws its own fade and
@@ -1866,6 +1897,19 @@ fun PrivateChatSheet(
                         )
                     }
 
+                    // Perto: "respondendo a…" e respostas rápidas em cima da caixa de texto.
+                    PertoComposerBar(
+                        replyTo = pertoReplyTo,
+                        onCancelReply = { pertoReplyTo = null },
+                        showQuickReplies = messageText.text.isEmpty(),
+                        onQuickReply = { q ->
+                            messageText = androidx.compose.ui.text.input.TextFieldValue(
+                                q,
+                                androidx.compose.ui.text.TextRange(q.length)
+                            )
+                            viewModel.setConversationDraft(peerID, q)
+                        },
+                    )
                     ChatInputSection(
                         messageText = messageText,
                         onMessageTextChange = { newText ->
@@ -1877,8 +1921,14 @@ fun PrivateChatSheet(
                         },
                         onSend = {
                             if (messageText.text.trim().isNotEmpty()) {
-                                viewModel.sendPrivateChatSheetMessage(peerID, messageText.text.trim()) { accepted ->
+                                val typed = messageText.text.trim()
+                                val reply = pertoReplyTo
+                                val outgoing = if (reply != null && !typed.startsWith("/")) {
+                                    PertoCodec.reply(reply, reply.content, typed)
+                                } else typed
+                                viewModel.sendPrivateChatSheetMessage(peerID, outgoing) { accepted ->
                                     if (accepted) {
+                                        pertoReplyTo = null
                                         messageText =
                                             androidx.compose.ui.text.input.TextFieldValue("")
                                         viewModel.setConversationDraft(peerID, "")

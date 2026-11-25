@@ -129,7 +129,11 @@ fun BitchatTheme(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    remember(context) { com.bitchat.android.ui.PertoPrefs.init(context); true }
+    remember(context) {
+        com.bitchat.android.ui.PertoPrefs.init(context)
+        com.bitchat.android.ui.PertoLocal.init(context)
+        true
+    }
     val accent by com.bitchat.android.ui.PertoPrefs.accent.collectAsState()
     val colorScheme = pertoColorScheme(accent, shouldUseDark)
     val palette = if (shouldUseDark) DarkBitchatPalette else LightBitchatPalette

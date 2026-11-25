@@ -1804,4 +1804,60 @@ class ChatViewModel(
     fun peerIdentityForNostrPubkey(pubkeyHex: String): PeerIdentity =
         geohashViewModel.peerIdentityForNostrPubkey(pubkeyHex)
 
+    // MARK: - Perto
+
+    /**
+     * Perto: manda uma mensagem privada para [peerID] sem abrir nem trocar a conversa que está
+     * na tela (encaminhar, "mandar quando chegar", contato de emergência, "me encontre").
+     */
+    fun sendPertoPrivateMessage(peerID: String, content: String, onAccepted: (Boolean) -> Unit = {}) {
+        if (content.isEmpty()) {
+            onAccepted(false)
+            return
+        }
+        val destination = ContactDirectory.canonicalConversationId(
+            com.bitchat.android.services.ConversationAliasResolver.resolveCanonicalPeerID(
+                selectedPeerID = peerID,
+                connectedPeers = state.getConnectedPeersValue(),
+                meshNoiseKeyForPeer = { pid -> mesh.getPeerInfo(pid)?.noisePublicKey },
+                nostrPubHexForAlias = { alias -> com.bitchat.android.nostr.GeohashAliasRegistry.get(alias) },
+                findNoiseKeyForNostr = { key -> com.bitchat.android.favorites.FavoritesPersistenceService.shared.findNoiseKey(key) }
+            )
+        )
+        val recipientNickname = nicknameForPeer(destination)
+        viewModelScope.launch {
+            val accepted = privateChatManager.sendPrivateMessageDurably(
+                content,
+                destination,
+                recipientNickname,
+                state.getNicknameValue(),
+                mesh.myPeerID
+            ) { messageContent, toPeerID, recipientNicknameParam, messageId ->
+                val router = com.bitchat.android.services.MessageRouter.getInstance(getApplication(), mesh)
+                val route = router.sendPrivate(messageContent, toPeerID, recipientNicknameParam, messageId)
+                if (route == com.bitchat.android.services.MessageRouter.RouteResult.NOSTR) {
+                    messageManager.updateMessageDeliveryStatus(messageId, com.bitchat.android.model.DeliveryStatus.Sent)
+                }
+            }
+            onAccepted(accepted)
+        }
+    }
+
+    /** Perto: manda para o Mural (rede por perto), mesmo com uma conversa privada aberta. */
+    fun sendPertoMuralMessage(content: String) {
+        if (content.isBlank()) return
+        val mentions = messageManager.parseMentions(content, mesh.getPeerNicknames().values.toSet(), state.getNicknameValue())
+        val message = BitchatMessage(
+            sender = state.getNicknameValue() ?: mesh.myPeerID,
+            content = content,
+            timestamp = Date(),
+            isRelay = false,
+            senderPeerID = mesh.myPeerID,
+            mentions = if (mentions.isNotEmpty()) mentions else null,
+            channel = null
+        )
+        messageManager.addMessage(message)
+        mesh.sendMessage(content, mentions, null)
+    }
+
 }

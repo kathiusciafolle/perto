@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -99,6 +100,7 @@ import com.bitchat.android.ui.theme.MessageBodyTextStyle
 import com.bitchat.android.ui.theme.MessageSenderTextStyle
 import com.bitchat.android.ui.theme.colorForPeer
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -250,17 +252,43 @@ fun MessagesList(
     onImageClick: ((String, List<String>, Int) -> Unit)? = null,
     // Perto: reagir a uma mensagem e votar numa enquete (null = desligado).
     onReact: ((BitchatMessage, String) -> Unit)? = null,
-    onVote: ((PertoPoll, Int) -> Unit)? = null
+    onVote: ((PertoPoll, Int) -> Unit)? = null,
+    // Perto: recursos de conversa. [pertoKey] identifica a conversa para fixar e "somem";
+    // [onPertoSend] manda um texto nesta conversa (edições); [onReply]/[onForward] recebem a
+    // mensagem como chegou da rede.
+    pertoKey: String? = null,
+    pertoWhere: String = "",
+    onPertoSend: ((String) -> Unit)? = null,
+    onReply: ((BitchatMessage) -> Unit)? = null,
+    onForward: ((BitchatMessage) -> Unit)? = null,
+    pertoCards: PertoCardRenderer? = null,
 ) {
+    val pertoContext = LocalContext.current
+    val pertoRevision by PertoLocal.revision.collectAsState()
+    val pertoDisappear = remember(pertoKey, pertoRevision) { pertoKey?.let { PertoLocal.disappearHours(it) } ?: 0 }
+    // Mensagens que "somem": relógio que anda de minuto em minuto enquanto a conversa está aberta.
+    var pertoNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    if (pertoDisappear > 0) {
+        LaunchedEffect(pertoDisappear) {
+            while (true) {
+                delay(60_000)
+                pertoNow = System.currentTimeMillis()
+            }
+        }
+    }
+    val pertoCutoff = if (pertoDisappear > 0) pertoNow - pertoDisappear * 3_600_000L else 0L
     // Perto: reações e votos não aparecem sozinhos; viram enfeites das outras mensagens.
     val pertoExtras = remember(messages) { PertoExtras.build(messages) }
-    @Suppress("NAME_SHADOWING")
-    val messages = remember(messages, pertoExtras) {
-        if (pertoExtras.hiddenIds.isEmpty()) messages else messages.filter { it.id !in pertoExtras.hiddenIds }
+    val pertoView = remember(messages, pertoExtras, pertoRevision, pertoCutoff / 60_000) {
+        PertoView.build(messages, pertoExtras.hiddenIds + (pertoCards?.hiddenIds(messages) ?: emptySet()), pertoCutoff)
     }
-    var pertoReactTarget by remember(conversationKey) { mutableStateOf<BitchatMessage?>(null) }
-    val pertoLongPress: ((BitchatMessage) -> Unit)? = if (onReact != null) {
-        { m -> if (m.type == BitchatMessageType.Message) pertoReactTarget = m else onMessageLongPress?.invoke(m) }
+    @Suppress("NAME_SHADOWING")
+    val messages = pertoView.visible
+    var pertoActionTarget by remember(conversationKey) { mutableStateOf<BitchatMessage?>(null) }
+    var pertoEditTarget by remember(conversationKey) { mutableStateOf<BitchatMessage?>(null) }
+    var pertoShowDisappear by remember(conversationKey) { mutableStateOf(false) }
+    val pertoLongPress: ((BitchatMessage) -> Unit)? = if (onReact != null || onReply != null) {
+        { m -> pertoActionTarget = m }
     } else {
         onMessageLongPress
     }
@@ -353,6 +381,8 @@ fun MessagesList(
     }
 
     val layoutDirection = LocalLayoutDirection.current
+    val pinned = remember(pertoKey, pertoRevision) { pertoKey?.let { PertoLocal.pinnedIn(it) } }
+    Box(modifier) {
     LazyColumn(
         state = listState,
         // Wider side gutters than the old 12.dp: the redesign trades a little line length for
@@ -366,7 +396,7 @@ fun MessagesList(
         // Spacing is owned by each item. The exported transcript uses a consistent 8.dp rhythm;
         // a new speaker gets additional separation from the visible sender row's top inset.
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         reverseLayout = true
     ) {
         val reversed = messages.asReversed()
@@ -412,9 +442,24 @@ fun MessagesList(
                     )
                     .then(entryModifier)
             ) {
-                // Perto: enquete aparece como cartão de votação.
+                val isMine = message.sender == currentUserNickname
+                val alignMine = bubbles.isBubbles && isMine
+                // Perto: citação da mensagem respondida.
+                pertoView.replies[message.id]?.let { PertoQuote(it, alignEnd = alignMine) }
+                pertoView.forwards[message.id]?.let {
+                    PertoMessageTag(stringResource(R.string.perto_forwarded_from, it.from), alignEnd = alignMine)
+                }
+                // Perto: enquete aparece como cartão de votação; outros cartões do Perto também.
                 val poll = pertoExtras.polls[message.id]
-                if (poll != null) {
+                val card = pertoCards?.takeIf { message.type == BitchatMessageType.Message }
+                if (card != null && card.handles(message)) {
+                    card.Render(
+                        message = message,
+                        isMine = isMine,
+                        topSpacing = MessageGrouping.topSpacingFor(isGrouped = false, isFirstInList = originalIndex == 0),
+                        onLongPress = { pertoActionTarget = message },
+                    )
+                } else if (poll != null) {
                     PertoPollCard(
                         poll = poll,
                         sender = message.sender,
@@ -445,28 +490,102 @@ fun MessagesList(
                         onImageClick = onImageClick,
                     )
                 }
+                if (message.id in pertoView.edited) {
+                    PertoMessageTag(stringResource(R.string.perto_edited), alignEnd = alignMine)
+                }
                 // Perto: reações embaixo da mensagem.
+                val originalForReaction = pertoView.original[message.id] ?: message
                 pertoExtras.reactions[message.id]?.let { reactions ->
                     PertoReactionChips(
                         reactions = reactions,
                         me = currentUserNickname,
-                        alignEnd = bubbles.isBubbles && message.sender == currentUserNickname,
-                        onTap = onReact?.let { react -> { emoji: String -> react(message, emoji) } }
+                        alignEnd = alignMine,
+                        onTap = onReact?.let { react -> { emoji: String -> react(originalForReaction, emoji) } }
                     )
                 }
             }
         }
     }
 
-    // Perto: segurar uma mensagem abre a escolha de reação.
-    pertoReactTarget?.let { target ->
-        PertoReactionPicker(
-            onPick = { emoji ->
-                pertoReactTarget = null
-                onReact?.invoke(target, emoji)
+    // Perto: mensagem fixada no topo da conversa.
+    if (pinned != null) {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        Box(Modifier.padding(top = contentPadding.calculateTopPadding())) {
+            PertoPinnedBar(
+                pinned = pinned,
+                onClick = {
+                    val idx = messages.asReversed().indexOfFirst { it.id == pinned.id }
+                    if (idx >= 0) scope.launch { listState.animateScrollToItem(idx) }
+                },
+                onUnpin = { PertoLocal.setPinned(pertoKey!!, null) }
+            )
+        }
+    }
+    }
+
+    // Perto: segurar uma mensagem abre reações e ações.
+    pertoActionTarget?.let { shown ->
+        val original = pertoView.original[shown.id] ?: shown
+        val isText = shown.type == BitchatMessageType.Message
+        val isMine = shown.sender == currentUserNickname
+        val shownText = if (isText) shown.content else shown.content.substringAfterLast('/')
+        val close = { pertoActionTarget = null }
+        PertoMessageActionsSheet(
+            message = shown,
+            shownText = shownText,
+            isMine = isMine,
+            isSaved = PertoLocal.isSaved(shown.id),
+            isPinned = pinned?.id == shown.id,
+            onReact = if (isText) onReact?.let { react -> { e: String -> close(); react(original, e) } } else null,
+            onReply = if (isText) onReply?.let { reply -> { close(); reply(original) } } else null,
+            onForward = if (isText) onForward?.let { fw -> { close(); fw(shown) } } else null,
+            onCopy = { close(); copyToClipboard(pertoContext, shownText) },
+            onToggleSave = { close(); PertoLocal.toggleSaved(shown, shownText, pertoWhere) },
+            onTogglePin = pertoKey?.let { key ->
+                {
+                    close()
+                    PertoLocal.setPinned(
+                        key,
+                        if (pinned?.id == shown.id) null else PertoPinnedMessage(shown.id, shown.sender, shownText)
+                    )
+                }
             },
-            onMore = onMessageLongPress?.let { more -> { pertoReactTarget = null; more(target) } },
-            onDismiss = { pertoReactTarget = null }
+            onEdit = if (isText && isMine && onPertoSend != null &&
+                System.currentTimeMillis() - shown.timestamp.time < PERTO_EDIT_WINDOW_MILLIS
+            ) {
+                { close(); pertoEditTarget = shown }
+            } else null,
+            onDeleteForMe = { close(); PertoLocal.deleteForMe(shown.id) },
+            onDisappear = pertoKey?.let { { close(); pertoShowDisappear = true } },
+            onMore = onMessageLongPress?.let { more -> { close(); more(original) } },
+            onDismiss = close
+        )
+    }
+
+    pertoEditTarget?.let { target ->
+        val original = pertoView.original[target.id] ?: target
+        PertoEditDialog(
+            initial = target.content,
+            onSave = { newText ->
+                pertoEditTarget = null
+                // A edição aponta para o texto original (sem edições), igual em todos os celulares.
+                val body = pertoView.replies[target.id]?.let { r ->
+                    "↪ ${r.sender}: “${r.snippet}” [q:${r.key}]\n$newText"
+                } ?: newText
+                onPertoSend?.invoke(PertoCodec.edit(original.content, body))
+            },
+            onDismiss = { pertoEditTarget = null }
+        )
+    }
+
+    if (pertoShowDisappear && pertoKey != null) {
+        PertoDisappearDialog(
+            current = pertoDisappear,
+            onPick = { h ->
+                PertoLocal.setDisappearHours(pertoKey, h)
+                pertoShowDisappear = false
+            },
+            onDismiss = { pertoShowDisappear = false }
         )
     }
 }
