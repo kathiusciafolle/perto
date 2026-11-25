@@ -11,6 +11,18 @@ enum class PertoAccent(@StringRes val labelRes: Int) {
     Roxo(R.string.perto_color_purple),
     VerdeAgua(R.string.perto_color_teal),
     Coral(R.string.perto_color_coral),
+    // Perto: cores novas (35). "Preto" deixa o fundo preto total no modo escuro (gasta menos bateria).
+    Azul(R.string.perto_color_blue),
+    Rosa(R.string.perto_color_pink),
+    Preto(R.string.perto_color_black),
+}
+
+/** Papel de parede das conversas (39). */
+enum class PertoWallpaper(@StringRes val labelRes: Int) {
+    Nenhum(R.string.perto_wall_none),
+    Pontos(R.string.perto_wall_dots),
+    Ondas(R.string.perto_wall_waves),
+    Degrade(R.string.perto_wall_gradient),
 }
 
 /** Perto: quando um amigo fixo foi visto no alcance pela última vez. */
@@ -53,6 +65,13 @@ object PertoPrefs {
         _muralHours.value = p.getInt(KEY_MURAL_HOURS, 0)
         _autoUpdateCheck.value = p.getBoolean(KEY_AUTO_UPDATE, true)
         _compactList.value = p.getBoolean(KEY_COMPACT, false)
+        _fontScale.value = p.getFloat(KEY_FONT_SCALE, 1.0f)
+        _wallpaper.value = runCatching { PertoWallpaper.valueOf(p.getString(KEY_WALLPAPER, null)!!) }.getOrDefault(PertoWallpaper.Nenhum)
+        _bubbleColors.value = p.getBoolean(KEY_BUBBLE_COLORS, false)
+        _batterySaver.value = p.getBoolean(KEY_BATTERY_SAVER, false)
+        if (_batterySaver.value) com.bitchat.android.mesh.PowerManager.setUserBatterySaver(context, true)
+        _departureAlerts.value = p.getBoolean(KEY_DEPARTURE, true)
+        _findSound.value = p.getBoolean(KEY_FIND_SOUND, true)
         _quiet.value = p.getBoolean(KEY_QUIET, false)
         val seen = context.applicationContext.getSharedPreferences(LAST_SEEN_PREFS, Context.MODE_PRIVATE)
         _lastSeen.value = seen.all.mapNotNull { (fp, v) ->
@@ -77,6 +96,42 @@ object PertoPrefs {
 
     fun muralLabel(hours: Int): String = if (hours == 0) "Sempre" else "${hours}h"
 
+    // ── Perto e radar ────────────────────────────────────────────────────────
+    private const val KEY_DEPARTURE = "departure_alerts"
+    private const val KEY_FIND_SOUND = "find_sound"
+    private val _departureAlerts = MutableStateFlow(true)
+    /** Avisar quando um amigo fixo sai do alcance (22). */
+    val departureAlerts: StateFlow<Boolean> = _departureAlerts
+    private val _findSound = MutableStateFlow(true)
+    /** Som de "quente ou frio" no Achar (23). */
+    val findSound: StateFlow<Boolean> = _findSound
+
+    fun setDepartureAlerts(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DEPARTURE, value).apply()
+        _departureAlerts.value = value
+    }
+
+    fun setFindSound(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_FIND_SOUND, value).apply()
+        _findSound.value = value
+    }
+
+    // ── Praticidade ──────────────────────────────────────────────────────────
+    private const val KEY_BATTERY_SAVER = "battery_saver"
+    private const val KEY_TUTORIAL_SEEN = "tutorial_seen"
+    private val _batterySaver = MutableStateFlow(false)
+    /** Economia de bateria (49): procura pessoas com menos frequência. */
+    val batterySaver: StateFlow<Boolean> = _batterySaver
+
+    fun setBatterySaver(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BATTERY_SAVER, value).apply()
+        _batterySaver.value = value
+        com.bitchat.android.mesh.PowerManager.setUserBatterySaver(context, value)
+    }
+
+    fun tutorialSeen(context: Context) = prefs(context).getBoolean(KEY_TUTORIAL_SEEN, false)
+    fun setTutorialSeen(context: Context, value: Boolean) = prefs(context).edit().putBoolean(KEY_TUTORIAL_SEEN, value).apply()
+
     // ── Visual ───────────────────────────────────────────────────────────────
     private const val KEY_COMPACT = "compact_list"
     private val _compactList = MutableStateFlow(false)
@@ -86,6 +141,34 @@ object PertoPrefs {
     fun setCompactList(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_COMPACT, value).apply()
         _compactList.value = value
+    }
+
+    private const val KEY_FONT_SCALE = "font_scale"
+    private const val KEY_WALLPAPER = "wallpaper"
+    private const val KEY_BUBBLE_COLORS = "bubble_colors"
+    /** Tamanhos de letra oferecidos (36). */
+    val fontScaleOptions = listOf(0.9f, 1.0f, 1.15f, 1.3f)
+    private val _fontScale = MutableStateFlow(1.0f)
+    val fontScale: StateFlow<Float> = _fontScale
+    private val _wallpaper = MutableStateFlow(PertoWallpaper.Nenhum)
+    val wallpaper: StateFlow<PertoWallpaper> = _wallpaper
+    private val _bubbleColors = MutableStateFlow(false)
+    /** Cada amigo com a sua cor de balão (40). */
+    val bubbleColors: StateFlow<Boolean> = _bubbleColors
+
+    fun setFontScale(context: Context, value: Float) {
+        prefs(context).edit().putFloat(KEY_FONT_SCALE, value).apply()
+        _fontScale.value = value
+    }
+
+    fun setWallpaper(context: Context, value: PertoWallpaper) {
+        prefs(context).edit().putString(KEY_WALLPAPER, value.name).apply()
+        _wallpaper.value = value
+    }
+
+    fun setBubbleColors(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BUBBLE_COLORS, value).apply()
+        _bubbleColors.value = value
     }
 
     // ── Atualizações ─────────────────────────────────────────────────────────

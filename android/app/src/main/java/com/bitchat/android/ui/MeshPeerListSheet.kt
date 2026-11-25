@@ -1917,6 +1917,16 @@ fun PrivateChatSheet(
                                 allowGame = true,
                             )
                         },
+                        // Mandar quando chegar: só quando a pessoa está fora do alcance.
+                        onQueue = if (!isConnected && fingerprint != null && messageText.text.isNotBlank()) {
+                            {
+                                PertoLocal.enqueue(fingerprint, displayName, messageText.text.trim())
+                                messageText = androidx.compose.ui.text.input.TextFieldValue("")
+                                viewModel.setConversationDraft(peerID, "")
+                            }
+                        } else null,
+                        pendingCount = remember(pertoRev, fingerprint) { fingerprint?.let { PertoLocal.queuedFor(it).size } ?: 0 },
+                        friendName = displayName,
                     )
                     ChatInputSection(
                         messageText = messageText,

@@ -310,7 +310,35 @@ fun PertoComposerBar(
     onQuickReply: (String) -> Unit,
     modifier: Modifier = Modifier,
     funChips: (@Composable RowScope.() -> Unit)? = null,
+    // Mandar quando chegar (48): [onQueue] guarda o texto digitado; [pendingCount] mostra quantos esperam.
+    onQueue: (() -> Unit)? = null,
+    pendingCount: Int = 0,
+    friendName: String = "",
 ) {
+    if (replyTo == null && !showQuickReplies && onQueue == null && pendingCount == 0) return
+    if (onQueue != null || pendingCount > 0) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (pendingCount > 0) {
+                Text(
+                    stringResource(R.string.perto_queue_pending, pendingCount, friendName),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (onQueue != null) {
+                AssistChip(onClick = onQueue, label = { Text(stringResource(R.string.perto_queue_action, friendName), fontSize = 12.sp) })
+            }
+        }
+    }
     if (replyTo == null && !showQuickReplies) return
     val quick = listOf(
         stringResource(R.string.perto_quick_1),

@@ -1843,6 +1843,41 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * Perto: restaura mensagens de um arquivo de backup (50). Pula as que já existem.
+     * Devolve quantas mensagens entraram.
+     */
+    fun importPertoBackup(
+        mural: List<BitchatMessage>,
+        privates: Map<String, List<BitchatMessage>>,
+        onDone: (Int) -> Unit
+    ) {
+        viewModelScope.launch {
+            val existing = HashSet<String>()
+            state.messages.value.forEach { existing += it.id }
+            state.privateChats.value.values.forEach { l -> l.forEach { existing += it.id } }
+            var added = 0
+            mural.filter { it.id !in existing }.sortedBy { it.timestamp.time }.forEach {
+                messageManager.addMessage(it)
+                added++
+            }
+            withContext(Dispatchers.IO) {
+                for ((conversation, msgs) in privates) {
+                    val id = ContactDirectory.canonicalConversationId(conversation)
+                    msgs.filter { it.id !in existing }.sortedBy { it.timestamp.time }.forEach {
+                        if (messageManager.addPrivateMessageDurably(id, it, forceRead = true)) added++
+                    }
+                }
+            }
+            state.setPrivateChats(
+                ContactDirectory.canonicalizePrivateChats(
+                    com.bitchat.android.services.AppStateStore.privateMessages.value
+                )
+            )
+            onDone(added)
+        }
+    }
+
     /** Perto: manda para o Mural (rede por perto), mesmo com uma conversa privada aberta. */
     fun sendPertoMuralMessage(content: String) {
         if (content.isBlank()) return

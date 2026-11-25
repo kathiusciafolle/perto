@@ -21,6 +21,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -77,6 +78,7 @@ import com.bitchat.android.model.BitchatMessageType
 import com.bitchat.android.ui.theme.ThemePreference
 import com.bitchat.android.ui.theme.ThemePreferenceManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.BreakIterator
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -98,6 +100,9 @@ private val LaranjaEscuro = Color(0xFF412402)
 /** Prefixo dos alertas urgentes. Fica igual em todos os idiomas para os celulares se entenderem. */
 private const val ALERTA_PREFIXO = "🚨 ALERTA:"
 
+/** De quanto em quanto tempo o SOS se repete (33). */
+private const val SOS_INTERVAL_MILLIS = 5 * 60_000L
+
 /** Página do Perto, com o botão de baixar. Usada no "Convidar amigos". */
 private const val PERTO_SITE = "https://kathiusciafolle.github.io/perto/"
 
@@ -118,18 +123,27 @@ private fun barColor(accent: PertoAccent) = when (accent) {
     PertoAccent.Roxo -> Color(0xFF3C3489)
     PertoAccent.VerdeAgua -> Color(0xFF085041)
     PertoAccent.Coral -> Color(0xFF993C1D)
+    PertoAccent.Azul -> Color(0xFF0C447C)
+    PertoAccent.Rosa -> Color(0xFF72243E)
+    PertoAccent.Preto -> Color(0xFF111110)
 }
 
 private fun radarColor(accent: PertoAccent) = when (accent) {
     PertoAccent.Roxo -> Color(0xFF26215C)
     PertoAccent.VerdeAgua -> Color(0xFF04342C)
     PertoAccent.Coral -> Color(0xFF4A1B0C)
+    PertoAccent.Azul -> Color(0xFF042C53)
+    PertoAccent.Rosa -> Color(0xFF4B1528)
+    PertoAccent.Preto -> Color.Black
 }
 
 private fun radarRing(accent: PertoAccent) = when (accent) {
     PertoAccent.Roxo -> Color(0xFF7F77DD)
     PertoAccent.VerdeAgua -> Color(0xFF1D9E75)
     PertoAccent.Coral -> Color(0xFFD85A30)
+    PertoAccent.Azul -> Color(0xFF378ADD)
+    PertoAccent.Rosa -> Color(0xFFD4537E)
+    PertoAccent.Preto -> Color(0xFF888780)
 }
 
 /** Cores de avatar estáveis por pessoa (o mesmo nome sempre ganha a mesma cor). */
@@ -249,6 +263,52 @@ fun PertoHome(viewModel: ChatViewModel) {
     // Atualização pelo próprio app: procura versão nova ao abrir (se a pessoa deixou ligado).
     val updateVm: PertoUpdateViewModel = viewModel()
     LaunchedEffect(Unit) { updateVm.autoCheck() }
+
+    // Perto: bloqueio do app com PIN (30). Pede de novo depois de 30 s fora do app.
+    DisposableEffect(Unit) {
+        val lifecycle = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> PertoLock.onForeground(context)
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> PertoLock.onBackground()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Apagar tudo: o "Apagar tudo" das configurações e o PIN de pânico (34).
+    val panicAll = {
+        PertoPrefs.clearLastSeen(context)
+        PertoLocal.clearAll(context)
+        PertoLock.clearAll(context)
+        viewModel.panicClearAllData()
+    }
+
+    // Alerta urgente: vai para o Mural e, se tiver, também para o contato de emergência (32).
+    val sendAlert: (String) -> Unit = { texto ->
+        if (viewModel.currentChannel.value != null) viewModel.switchToChannel(null)
+        viewModel.sendPertoMuralMessage("$ALERTA_PREFIXO $texto")
+        PertoLock.emergencyContact(context)?.let { (fp, _) ->
+            pertoTargetForFingerprint(viewModel, fp)?.let { target ->
+                viewModel.sendPertoPrivateMessage(target, "$ALERTA_PREFIXO $texto")
+            }
+        }
+    }
+    // SOS que se repete a cada 5 minutos até a pessoa parar (33).
+    var sosText by rememberSaveable { mutableStateOf<String?>(null) }
+    var sosSentAt by rememberSaveable { mutableStateOf(0L) }
+    var sosNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sosText) {
+        while (sosText != null) {
+            delay(1_000)
+            sosNow = System.currentTimeMillis()
+            if (sosNow - sosSentAt >= SOS_INTERVAL_MILLIS) {
+                sosText?.let(sendAlert)
+                sosSentAt = sosNow
+            }
+        }
+    }
     val aFriend = stringResource(R.string.perto_a_friend)
     val arrivedFmt = stringResource(R.string.perto_friend_arrived)
     val alertFromFmt = stringResource(R.string.perto_alert_from)
@@ -271,6 +331,11 @@ fun PertoHome(viewModel: ChatViewModel) {
     // acabou de conectar pode chegar um instante depois, então guardamos quem já foi avisado
     // enquanto continua no alcance, e reavaliamos sempre que a lista ou os fingerprints mudam.
     var avisados by remember { mutableStateOf(emptySet<String>()) }
+    val deliveredFmt = stringResource(R.string.perto_queue_delivered)
+    val snackScope = rememberCoroutineScope()
+    // Perto: amigos fixos no alcance (por identidade) e quando cada um sumiu, para avisar a saída.
+    val amigosNoAlcance = remember { mutableStateMapOf<String, String>() }
+    val saindo = remember { mutableStateMapOf<String, Pair<String, Long>>() }
     LaunchedEffect(connectedPeers, fingerprints, favorites) {
         val presentes = connectedPeers.toSet()
         val amigosPresentes = presentes.filter { pid -> fingerprints[pid]?.let { it in favorites } == true }
@@ -278,11 +343,68 @@ fun PertoHome(viewModel: ChatViewModel) {
         avisados = (avisados intersect presentes) + novos
         // "Visto por último": anota quem está no alcance agora.
         PertoPrefs.markSeen(context, amigosPresentes.mapNotNull { pid -> fingerprints[pid]?.let { it to (nicknames[pid] ?: "") } })
+        // Quem esteve perto hoje (todo mundo, não só amigos).
+        PertoLocal.recordEncounters(connectedPeers.map { pid -> (fingerprints[pid] ?: pid).lowercase() to (nicknames[pid] ?: "") })
+        // Widget da tela inicial (41).
+        PertoWidgetProvider.update(context, connectedPeers.size, amigosPresentes.size)
+        // Mandar quando chegar (48): entrega o que estava esperando essa pessoa.
+        connectedPeers.forEach { pid ->
+            val fp = fingerprints[pid] ?: return@forEach
+            PertoLocal.queuedFor(fp).forEach { q ->
+                PertoLocal.removeQueued(q.id)
+                viewModel.sendPertoPrivateMessage(pid, q.text) { ok ->
+                    if (!ok) PertoLocal.enqueue(q.fingerprint, q.name, q.text)
+                }
+                val quem = PertoLocal.alias(fp) ?: nicknames[pid] ?: q.name
+                snackScope.launch { snackbar.showSnackbar(String.format(deliveredFmt, quem)) }
+            }
+        }
+        // Saídas: quem estava e não está mais. A saída só vira aviso se a pessoa não voltar logo.
+        val fpsAgora = amigosPresentes.mapNotNull { pid -> fingerprints[pid]?.let { it to (nicknames[pid] ?: aFriend) } }.toMap()
+        amigosNoAlcance.keys.filter { it !in fpsAgora }.forEach { fp ->
+            saindo[fp] = (amigosNoAlcance[fp] ?: aFriend) to System.currentTimeMillis()
+            amigosNoAlcance.remove(fp)
+        }
+        fpsAgora.forEach { (fp, nick) -> amigosNoAlcance[fp] = nick; saindo.remove(fp) }
         if (quiet) return@LaunchedEffect
         for (pid in novos) {
             vibrate(context, 120)
-            snackbar.showSnackbar(String.format(arrivedFmt, nicknames[pid] ?: aFriend))
+            val fp = fingerprints[pid]
+            snackbar.showSnackbar(String.format(arrivedFmt, PertoLocal.alias(fp) ?: nicknames[pid] ?: aFriend))
         }
+    }
+    // Perto: "saiu do alcance" depois de 45 segundos sem voltar (22).
+    val leftFmt = stringResource(R.string.perto_friend_left)
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            val agora = System.currentTimeMillis()
+            val prontos = saindo.filter { (_, v) -> agora - v.second > 45_000 }
+            prontos.keys.forEach { saindo.remove(it) }
+            if (!PertoPrefs.quiet.value && PertoPrefs.departureAlerts.value) {
+                prontos.forEach { (fp, v) ->
+                    snackbar.showSnackbar(String.format(leftFmt, PertoLocal.alias(fp) ?: v.first))
+                }
+            }
+        }
+    }
+    // Perto: contagem de mensagens para as estatísticas (47).
+    val allPrivate by viewModel.privateChats.collectAsStateWithLifecycle()
+    val contadas = remember {
+        HashSet<String>().apply {
+            viewModel.messages.value.forEach { add(it.id) }
+            viewModel.privateChats.value.values.forEach { l -> l.forEach { add(it.id) } }
+        }
+    }
+    LaunchedEffect(meshMessages, allPrivate) {
+        var enviadas = 0
+        var recebidas = 0
+        (meshMessages.asSequence() + allPrivate.values.asSequence().flatten()).forEach { m ->
+            if (contadas.add(m.id)) {
+                if (m.sender == myNickname) enviadas++ else if (m.sender != "system") recebidas++
+            }
+        }
+        PertoLocal.countMessages(enviadas, recebidas)
     }
     // Enquanto o amigo continua no alcance, o "visto por último" vai sendo atualizado.
     LaunchedEffect(Unit) {
@@ -341,6 +463,13 @@ fun PertoHome(viewModel: ChatViewModel) {
                 onSettings = { showSettings = true },
                 onLogoTap = { viewModel.showAppInfo() },
             )
+            sosText?.let { t ->
+                PertoSosBanner(
+                    text = t,
+                    nextInSeconds = (((sosSentAt + SOS_INTERVAL_MILLIS) - sosNow) / 1000).toInt().coerceAtLeast(0),
+                    onStop = { sosText = null }
+                )
+            }
             Box(
                 Modifier
                     .weight(1f)
@@ -375,11 +504,13 @@ fun PertoHome(viewModel: ChatViewModel) {
     if (showAlert) {
         AlertaDialog(
             onDismiss = { showAlert = false },
-            onSend = { texto ->
+            onSend = { texto, repetir ->
                 showAlert = false
-                if (viewModel.currentChannel.value != null) viewModel.switchToChannel(null)
-                viewModel.sendMessage("$ALERTA_PREFIXO $texto") { accepted ->
-                    if (accepted) tab = PertoTab.Mural
+                sendAlert(texto)
+                tab = PertoTab.Mural
+                if (repetir) {
+                    sosText = texto
+                    sosSentAt = System.currentTimeMillis()
                 }
             }
         )
@@ -404,6 +535,18 @@ fun PertoHome(viewModel: ChatViewModel) {
     }
 
     PertoUpdateDialog(updateVm)
+    PertoFindMeWatcher(viewModel)
+
+    // Tutorial de primeira vez (46).
+    var showTutorial by remember { mutableStateOf(!PertoPrefs.tutorialSeen(context)) }
+    if (showTutorial) {
+        PertoTutorialDialog(onDone = {
+            PertoPrefs.setTutorialSeen(context, true)
+            showTutorial = false
+        })
+    }
+
+    PertoLockScreen(onPanic = panicAll)
 
     findPeer?.let { pid ->
         AcharAmigoDialog(viewModel = viewModel, peerID = pid, onDismiss = { findPeer = null })
@@ -533,6 +676,8 @@ private data class ConversaItem(
     val identity: String = key,
     /** Nome que a rede mostra (sem apelido). */
     val networkName: String = name,
+    /** Amigo verificado pelo QR code (31). */
+    val verified: Boolean = false,
 )
 
 private class PreviewLabels(val audio: String, val photo: String, val file: String, val youFmt: String)
@@ -562,6 +707,7 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
     val me by viewModel.nickname.collectAsStateWithLifecycle()
     val summaries by viewModel.conversations.collectAsStateWithLifecycle()
     val localRev by PertoLocal.revision.collectAsStateWithLifecycle()
+    val verifiedFps by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<ConversaItem?>(null) }
     var aliasFor by remember { mutableStateOf<ConversaItem?>(null) }
@@ -578,7 +724,7 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
     )
     val yesterday = stringResource(R.string.perto_yesterday)
 
-    val items = remember(privateChats, unread, nicknames, connected, favorites, fingerprints, me, labels.youFmt, pinnedKeys, mutedKeys, localRev) {
+    val items = remember(privateChats, unread, nicknames, connected, favorites, fingerprints, me, labels.youFmt, pinnedKeys, mutedKeys, localRev, verifiedFps) {
         // As conversas de amigos fixos usam um ID de contato (da chave de criptografia), não o
         // ID de quem está no alcance agora. Este mapa liga um ao outro.
         val conversaParaPeer = connected.associateBy { pid ->
@@ -633,6 +779,7 @@ private fun ConversasTab(viewModel: ChatViewModel, onGoToRadar: () -> Unit) {
                     archived = PertoLocal.isArchived(k),
                     identity = identity,
                     networkName = networkName,
+                    verified = verifiedFps.any { it.equals(identity, ignoreCase = true) },
                 )
             }
             .sortedWith(
@@ -865,13 +1012,18 @@ private fun ConversaRow(
                 }
                 Text(
                     c.name,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontSize = if (compact) 15.sp else 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = colorScheme.onBackground
                 )
+                if (c.verified) {
+                    Spacer(Modifier.width(3.dp))
+                    Icon(Icons.Filled.Verified, stringResource(R.string.perto_verified), tint = colorScheme.primary, modifier = Modifier.size(14.dp))
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
                     formatTime(c.time, yesterday),
                     fontSize = 12.sp,
@@ -937,18 +1089,29 @@ private fun EmptyState(title: String, body: String, action: String?, onAction: (
 @Composable
 private fun RadarTab(viewModel: ChatViewModel, accent: PertoAccent, onFind: (String) -> Unit) {
     val connected by viewModel.connectedPeers.collectAsStateWithLifecycle()
-    val nicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
+    val rawNicknames by viewModel.peerNicknames.collectAsStateWithLifecycle()
     val rssi by viewModel.peerRSSI.collectAsStateWithLifecycle()
     val direct by viewModel.peerDirect.collectAsStateWithLifecycle()
     val favorites by viewModel.favoritePeers.collectAsStateWithLifecycle()
     val fingerprints by viewModel.peerFingerprints.collectAsStateWithLifecycle()
     val lastSeen by PertoPrefs.lastSeen.collectAsStateWithLifecycle()
+    val localRev by PertoLocal.revision.collectAsStateWithLifecycle()
+    var onlyFriends by rememberSaveable { mutableStateOf(false) }
+    var showToday by rememberSaveable { mutableStateOf(false) }
+    val verified by viewModel.verifiedFingerprints.collectAsStateWithLifecycle()
 
     val bg = radarColor(accent)
     val ring = radarRing(accent)
     val card = barColor(accent)
 
-    val peers = connected.sortedByDescending { closeness(rssi[it]) }
+    // Perto: o apelido que a pessoa deu aparece no lugar do nome (5).
+    val nicknames = remember(rawNicknames, fingerprints, localRev) {
+        rawNicknames.mapValues { (pid, n) -> PertoLocal.alias(fingerprints[pid]) ?: n }
+    }
+    val isFriend = { pid: String -> fingerprints[pid]?.let { it in favorites } == true }
+    // Filtro "só amigos" (21).
+    val peers = connected.filter { !onlyFriends || isFriend(it) }.sortedByDescending { closeness(rssi[it]) }
+    val today = remember(localRev, connected) { PertoLocal.encountersToday() }
 
     // Amigos fixos que não estão no alcance agora, com o "visto por último".
     val presentFps = connected.mapNotNull { fingerprints[it] }.toSet()
@@ -972,7 +1135,26 @@ private fun RadarTab(viewModel: ChatViewModel, accent: PertoAccent, onFind: (Str
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
     ) {
-        Spacer(Modifier.height(18.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = !onlyFriends,
+                onClick = { onlyFriends = false },
+                label = { Text(stringResource(R.string.perto_radar_all)) },
+                colors = FilterChipDefaults.filterChipColors(labelColor = Color.White, selectedContainerColor = card, selectedLabelColor = Color.White)
+            )
+            FilterChip(
+                selected = onlyFriends,
+                onClick = { onlyFriends = true },
+                label = { Text(stringResource(R.string.perto_radar_friends)) },
+                leadingIcon = { Icon(Icons.Outlined.Star, null, tint = Laranja, modifier = Modifier.size(16.dp)) },
+                colors = FilterChipDefaults.filterChipColors(labelColor = Color.White, selectedContainerColor = card, selectedLabelColor = Color.White)
+            )
+        }
         Radar(
             peers = peers,
             nicknames = nicknames,
@@ -1021,7 +1203,22 @@ private fun RadarTab(viewModel: ChatViewModel, accent: PertoAccent, onFind: (Str
                 Avatar(name, 38.dp, seed = pid)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name,
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        // Selo de amigo verificado pelo QR code (31).
+                        if (fingerprints[pid]?.let { it in verified } == true) {
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.Verified, stringResource(R.string.perto_verified), tint = Color(0xFF9FE1CB), modifier = Modifier.size(15.dp))
+                        }
+                    }
                     Text(distanceLabel(rssi[pid], isDirect), color = distanceColor(rssi[pid], isDirect), fontSize = 12.5.sp)
                 }
                 IconButton(onClick = { viewModel.toggleFavorite(pid) }) {
@@ -1071,6 +1268,50 @@ private fun RadarTab(viewModel: ChatViewModel, accent: PertoAccent, onFind: (Str
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 12.sp
                     )
+                }
+            }
+        }
+
+        // Quem esteve perto hoje (25).
+        if (today.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { showToday = !showToday }
+                    .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.perto_today_title, today.size),
+                    modifier = Modifier.weight(1f),
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(if (showToday) "▲" else "▼", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+            }
+            if (showToday) {
+                val fmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+                today.forEach { e ->
+                    val name = PertoLocal.alias(e.key) ?: e.nickname.ifBlank { e.key.take(8) }
+                    Row(
+                        Modifier
+                            .padding(horizontal = 16.dp, vertical = 2.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(card.copy(alpha = 0.4f))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Avatar(name, 28.dp, seed = e.key)
+                        Spacer(Modifier.width(10.dp))
+                        Text(name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "${fmt.format(Date(e.firstMillis))}–${fmt.format(Date(e.lastMillis))}",
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }
@@ -1165,12 +1406,29 @@ private fun AcharAmigoDialog(viewModel: ChatViewModel, peerID: String, onDismiss
     val target = smoothed ?: 0f
     val c by animateFloatAsState(target, tween(600), label = "closeness")
     val currentC by rememberUpdatedState(target)
+    // Perto: histórico do sinal para o gráfico (24) e som de quente ou frio (23).
+    val history = remember { mutableStateListOf<Int>() }
+    LaunchedEffect(rssi) {
+        if (rssi != null) {
+            history += rssi
+            while (history.size > PERTO_SIGNAL_HISTORY) history.removeAt(0)
+        }
+    }
+    val sound by PertoPrefs.findSound.collectAsStateWithLifecycle()
+    val currentSound by rememberUpdatedState(sound)
+    val beeper = remember { PertoBeeper() }
+    DisposableEffect(Unit) { onDispose { beeper.release() } }
+    var pinged by remember { mutableStateOf(false) }
+    val findMeText = stringResource(R.string.perto_findme_request, viewModel.nickname.value)
 
-    // Vibra mais rápido e mais forte quanto mais perto.
+    // Vibra (e apita) mais rápido e mais forte quanto mais perto.
     LaunchedEffect(Unit) {
         while (true) {
             val v = currentC
-            if (v > 0f) vibrate(context, (30 + v * 70).toLong())
+            if (v > 0f) {
+                vibrate(context, (30 + v * 70).toLong())
+                if (currentSound) beeper.beep(v)
+            }
             delay((1600 - v * 1350).toLong().coerceAtLeast(220))
         }
     }
@@ -1216,6 +1474,24 @@ private fun AcharAmigoDialog(viewModel: ChatViewModel, peerID: String, onDismiss
                     Spacer(Modifier.height(4.dp))
                     Text(stringResource(R.string.perto_find_signal, rssi), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (history.size > 1) {
+                    Spacer(Modifier.height(6.dp))
+                    PertoSignalChart(history.toList(), color)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.perto_find_sound), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = sound, onCheckedChange = { PertoPrefs.setFindSound(context, it) })
+                }
+                // "Me encontre": o celular do amigo toca alto (26).
+                OutlinedButton(
+                    enabled = inRange && !pinged,
+                    onClick = {
+                        viewModel.sendPertoPrivateMessage(peerID, PertoNearbyCodec.findMe(findMeText))
+                        pinged = true
+                    }
+                ) {
+                    Text(stringResource(if (pinged) R.string.perto_findme_sent else R.string.perto_findme_ask))
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.perto_close)) } }
@@ -1227,7 +1503,8 @@ private fun AcharAmigoDialog(viewModel: ChatViewModel, peerID: String, onDismiss
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun AlertaDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
+private fun AlertaDialog(onDismiss: () -> Unit, onSend: (String, Boolean) -> Unit) {
+    var repetir by remember { mutableStateOf(false) }
     val opcoes = listOf(
         stringResource(R.string.perto_alert_opt1),
         stringResource(R.string.perto_alert_opt2),
@@ -1276,13 +1553,31 @@ private fun AlertaDialog(onDismiss: () -> Unit, onSend: (String) -> Unit) {
                 if (erro) {
                     Text(stringResource(R.string.perto_alert_error), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
+                // SOS que se repete sozinho (33).
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { repetir = !repetir },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = repetir, onCheckedChange = { repetir = it })
+                    Text(stringResource(R.string.perto_sos_repeat), fontSize = 13.sp)
+                }
+                PertoLock.emergencyContact(LocalContext.current)?.let { (_, nome) ->
+                    Text(
+                        stringResource(R.string.perto_emergency_also, nome.ifBlank { "?" }),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     val texto = if (escolhido.isEmpty()) outro.trim() else escolhido
-                    if (texto.isEmpty()) erro = true else onSend(texto)
+                    if (texto.isEmpty()) erro = true else onSend(texto, repetir)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Laranja, contentColor = LaranjaEscuro)
             ) { Text(stringResource(R.string.perto_alert_title), fontWeight = FontWeight.SemiBold) }
@@ -1449,6 +1744,14 @@ private fun PertoSettingsDialog(
                     runCatching { context.startActivity(Intent.createChooser(send, inviteChooser)) }
                 }
 
+                // Perto: opções dos recursos novos (radar, privacidade, visual, praticidade).
+                PertoMoreSettings(
+                    viewModel = viewModel,
+                    sectionTitle = { SettingTitle(it) },
+                    action = { text, danger, click -> SettingAction(text, danger, click) },
+                    onCloseSettings = onDismiss,
+                )
+
                 SettingTitle(stringResource(R.string.perto_settings_security))
                 SettingAction(stringResource(R.string.perto_add_qr)) { onDismiss(); viewModel.showVerificationSheet() }
                 SettingAction(stringResource(R.string.perto_network)) { onDismiss(); viewModel.showMeshPeerList() }
@@ -1471,6 +1774,7 @@ private fun PertoSettingsDialog(
                         onDismiss()
                         PertoPrefs.clearLastSeen(context)
                         PertoLocal.clearAll(context)
+                        PertoLock.clearAll(context)
                         viewModel.panicClearAllData()
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)

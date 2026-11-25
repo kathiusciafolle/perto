@@ -86,6 +86,17 @@ class PowerManager private constructor(context: Context) : LifecycleEventObserve
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: PowerManager(context.applicationContext).also { INSTANCE = it }
             }
+
+        /** Perto: economia de bateria ligada pela pessoa (trata como bateria baixa). */
+        @Volatile
+        var userBatterySaver: Boolean = false
+            private set
+
+        fun setUserBatterySaver(context: Context, enabled: Boolean) {
+            if (userBatterySaver == enabled) return
+            userBatterySaver = enabled
+            getInstance(context).refreshProfile()
+        }
     }
 
     private val appContext = context.applicationContext
@@ -252,9 +263,10 @@ class PowerManager private constructor(context: Context) : LifecycleEventObserve
 
     private fun refreshProfile() {
         if (shutdown) return
+        val saver = userBatterySaver
         val next = PowerProfileResolver.resolve(
-            batteryLevel = batteryLevel,
-            isCharging = isCharging,
+            batteryLevel = if (saver) minOf(batteryLevel, AppConstants.Power.LOW_BATTERY_PERCENT) else batteryLevel,
+            isCharging = isCharging && !saver,
             isBackground = isAppInBackground,
             hasDirectPeers = hasDirectPeers
         )

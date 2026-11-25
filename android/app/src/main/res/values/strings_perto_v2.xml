@@ -153,4 +153,114 @@
     <string name="perto_st_13">Coffee?</string>
     <string name="perto_st_14">Great song!</string>
     <string name="perto_st_15">Congrats!</string>
+
+    <!-- Nearby and radar (21–28) -->
+    <string name="perto_friend_left">%1$s is out of range</string>
+    <string name="perto_radar_all">Everyone</string>
+    <string name="perto_radar_friends">Friends only</string>
+    <string name="perto_verified">Verified by QR code</string>
+    <string name="perto_today_title">Nearby today (%1$d)</string>
+    <string name="perto_find_sound">Hot-or-cold sound</string>
+    <string name="perto_findme_request">%1$s is looking for you! Tap to say you are here.</string>
+    <string name="perto_findme_ask">🔔 Make their phone ring</string>
+    <string name="perto_findme_sent">Request sent ✓</string>
+    <string name="perto_findme_here">I\'m here! 👋</string>
+    <string name="perto_findme_title">%1$s is looking for you</string>
+    <string name="perto_findme_body">Your phone is ringing so they can find you by the sound. Reply to let them know you saw it.</string>
+    <string name="perto_findme_reply">I\'m here</string>
+    <string name="perto_findme_stop">Stop the sound</string>
+    <string name="perto_settings_nearby">Nearby and radar</string>
+    <string name="perto_departure">Tell me when a friend leaves the range</string>
+    <string name="perto_departure_hint">Only for pinned friends, after 45 seconds without signal.</string>
+    <string name="perto_discreet">Discreet mode</string>
+    <string name="perto_discreet_hint">Your name shows as “anon” to everyone. Bluetooth keeps working, so your phone still shows on other people\'s radar.</string>
+
+    <!-- Security (29–34) -->
+    <string name="perto_settings_privacy">Privacy and lock</string>
+    <string name="perto_notif_hidden">New message</string>
+    <string name="perto_hide_notif">Hide the text in notifications</string>
+    <string name="perto_hide_notif_hint">The notification only says “New message”.</string>
+    <string name="perto_lock">Lock Perto with a PIN</string>
+    <string name="perto_lock_hint">Asks for the PIN when opening and after 30 seconds away from the app.</string>
+    <string name="perto_lock_setup_hint">Choose a PIN with 4 to 8 numbers. If you forget it, the only way out is uninstalling the app.</string>
+    <string name="perto_lock_bio">Open with fingerprint</string>
+    <string name="perto_lock_bio_title">Open Perto</string>
+    <string name="perto_lock_title">Enter your PIN</string>
+    <string name="perto_lock_wrong">Wrong PIN</string>
+    <string name="perto_lock_delete">Delete</string>
+    <string name="perto_lock_open">Open</string>
+    <string name="perto_lock_pin">PIN</string>
+    <string name="perto_lock_pin_again">Repeat the PIN</string>
+    <string name="perto_panic_pin">Panic PIN</string>
+    <string name="perto_panic_pin_hint">A second PIN: if someone forces you to open the app, typing this one wipes everything and Perto opens empty.</string>
+    <string name="perto_panic_pin_setup_hint">It must be different from the normal PIN. Typing this PIN on the lock screen deletes all chats and contacts.</string>
+    <string name="perto_panic_pin_same">The panic PIN must be different from the normal PIN.</string>
+    <string name="perto_emergency_choose">Choose an emergency contact</string>
+    <string name="perto_emergency_set">Emergency contact: %1$s</string>
+    <string name="perto_emergency_title">Emergency contact</string>
+    <string name="perto_emergency_hint">When you send an alert, it also goes privately to this person (even out of range, when possible).</string>
+    <string name="perto_emergency_empty">Pin a friend (star) and let them come close once to show up here.</string>
+    <string name="perto_emergency_remove">No contact</string>
+    <string name="perto_emergency_also">Also goes privately to %1$s.</string>
+    <string name="perto_sos_repeat">Repeat every 5 minutes until I stop it</string>
+    <string name="perto_sos_active">SOS on: “%1$s” · next in %2$d:%3$02d</string>
+    <string name="perto_sos_stop">STOP</string>
+
+    <!-- Look (35–41) -->
+    <string name="perto_settings_look">Look</string>
+    <string name="perto_color_blue">Blue</string>
+    <string name="perto_color_pink">Pink</string>
+    <string name="perto_color_black">Black</string>
+    <string name="perto_font_size">Text size</string>
+    <string name="perto_wallpaper">Chat background</string>
+    <string name="perto_wall_none">Plain</string>
+    <string name="perto_wall_dots">Dots</string>
+    <string name="perto_wall_waves">Waves</string>
+    <string name="perto_wall_gradient">Gradient</string>
+    <string name="perto_bubble_colors">Strong color for each friend</string>
+    <string name="perto_bubble_colors_hint">Each person\'s bubbles get their color, nice and bright.</string>
+    <string name="perto_compact">Compact chat list</string>
+    <string name="perto_widget_hint">Tip: long-press your home screen, tap Widgets and pick Perto to see how many people are nearby.</string>
+    <string name="perto_widget_name">Perto: who is nearby</string>
+    <string name="perto_widget_description">Shows how many people with Perto are in range.</string>
+    <plurals name="perto_widget_people">
+        <item quantity="one">person nearby</item>
+        <item quantity="other">people nearby</item>
+    </plurals>
+    <plurals name="perto_widget_friends">
+        <item quantity="one">%d friend</item>
+        <item quantity="other">%d friends</item>
+    </plurals>
+
+    <!-- Practical (46–50) -->
+    <string name="perto_settings_practical">Practical</string>
+    <string name="perto_tut_1_title">Chat without internet</string>
+    <string name="perto_tut_1_body">Perto uses Bluetooth to talk to people nearby (about 30 to 100 meters). Messages hop from phone to phone until they arrive.</string>
+    <string name="perto_tut_2_title">See who is nearby</string>
+    <string name="perto_tut_2_body">The Nearby tab shows the radar. Tap someone to chat, or the target to find them by “hot or cold”.</string>
+    <string name="perto_tut_3_title">Pin your friends</string>
+    <string name="perto_tut_3_body">Tap the star to pin a friend. Perto tells you when they come close and keeps the chat.</string>
+    <string name="perto_tut_4_title">In an emergency</string>
+    <string name="perto_tut_4_body">The orange megaphone sends an alert with strong vibration to everyone in range. In Settings you can lock the app and wipe everything.</string>
+    <string name="perto_tut_next">Next</string>
+    <string name="perto_tut_start">Start</string>
+    <string name="perto_tut_skip">Skip</string>
+    <string name="perto_tut_again">See the tutorial again</string>
+    <string name="perto_stats_title">Your stats</string>
+    <string name="perto_stats_met">People you met</string>
+    <string name="perto_stats_today">Met today</string>
+    <string name="perto_stats_sent">Messages sent</string>
+    <string name="perto_stats_received">Messages received</string>
+    <string name="perto_stats_since">Counting since %1$s. Stays on this phone only.</string>
+    <string name="perto_queue_action">⏳ Send when %1$s arrives</string>
+    <string name="perto_queue_pending">%1$d message(s) waiting for %2$s to come close</string>
+    <string name="perto_queue_delivered">Message delivered to %1$s</string>
+    <string name="perto_battery">Battery saver</string>
+    <string name="perto_battery_hint">Looks for people less often. Uses less battery, but it may take longer to notice who arrived.</string>
+    <string name="perto_backup_export">Save chats to a file</string>
+    <string name="perto_backup_import">Restore chats from a file</string>
+    <string name="perto_backup_hint">Only text goes into the file (no photos or voice). The file has no password: keep it somewhere safe.</string>
+    <string name="perto_backup_saved">Chats saved to the file</string>
+    <string name="perto_backup_error">Could not read or save the file</string>
+    <string name="perto_backup_restored">%1$d messages restored</string>
 </resources>

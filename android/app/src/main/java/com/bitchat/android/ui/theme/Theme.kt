@@ -108,6 +108,52 @@ internal fun pertoColorScheme(
             outline = Color(0xFFF5C4B3), outlineVariant = Color(0xFFF2D3C7),
             onBackground = Color(0xFF4A1B0C), onSurface = Color(0xFF4A1B0C),
         )
+        com.bitchat.android.ui.PertoAccent.Azul -> if (dark) base.copy(
+            primary = Color(0xFF85B7EB), onPrimary = Color(0xFF042C53),
+            primaryContainer = Color(0xFF0C447C), onPrimaryContainer = Color(0xFFE6F1FB),
+            background = Color(0xFF07182C), surface = Color(0xFF0B2240),
+            surfaceVariant = Color(0xFF112D52), onSurfaceVariant = Color(0xFFB5D4F4),
+            outline = Color(0xFF185FA5), outlineVariant = Color(0xFF112D52),
+            onBackground = Color(0xFFE6F1FB), onSurface = Color(0xFFE6F1FB),
+        ) else base.copy(
+            primary = Color(0xFF185FA5), onPrimary = Color.White,
+            primaryContainer = Color(0xFFB5D4F4), onPrimaryContainer = Color(0xFF042C53),
+            background = Color(0xFFF5F9FE), surface = Color(0xFFE6F1FB),
+            surfaceVariant = Color(0xFFD6E7F8), onSurfaceVariant = Color(0xFF185FA5),
+            outline = Color(0xFFB5D4F4), outlineVariant = Color(0xFFCFE2F6),
+            onBackground = Color(0xFF042C53), onSurface = Color(0xFF042C53),
+        )
+        com.bitchat.android.ui.PertoAccent.Rosa -> if (dark) base.copy(
+            primary = Color(0xFFED93B1), onPrimary = Color(0xFF4B1528),
+            primaryContainer = Color(0xFF72243E), onPrimaryContainer = Color(0xFFFBEAF0),
+            background = Color(0xFF220A14), surface = Color(0xFF2E101C),
+            surfaceVariant = Color(0xFF3B1525), onSurfaceVariant = Color(0xFFF4C0D1),
+            outline = Color(0xFF993556), outlineVariant = Color(0xFF3B1525),
+            onBackground = Color(0xFFFBEAF0), onSurface = Color(0xFFFBEAF0),
+        ) else base.copy(
+            primary = Color(0xFF993556), onPrimary = Color.White,
+            primaryContainer = Color(0xFFF4C0D1), onPrimaryContainer = Color(0xFF4B1528),
+            background = Color(0xFFFFF7FA), surface = Color(0xFFFBEAF0),
+            surfaceVariant = Color(0xFFF7DCE6), onSurfaceVariant = Color(0xFF993556),
+            outline = Color(0xFFF4C0D1), outlineVariant = Color(0xFFF2D2DE),
+            onBackground = Color(0xFF4B1528), onSurface = Color(0xFF4B1528),
+        )
+        // Preto total no escuro (economiza bateria em tela OLED); no claro, cinza neutro.
+        com.bitchat.android.ui.PertoAccent.Preto -> if (dark) base.copy(
+            primary = Color(0xFFD3D1C7), onPrimary = Color(0xFF2C2C2A),
+            primaryContainer = Color(0xFF2C2C2A), onPrimaryContainer = Color(0xFFF1EFE8),
+            background = Color.Black, surface = Color(0xFF0E0E0D),
+            surfaceVariant = Color(0xFF1C1C1B), onSurfaceVariant = Color(0xFFB4B2A9),
+            outline = Color(0xFF444441), outlineVariant = Color(0xFF1C1C1B),
+            onBackground = Color(0xFFF1EFE8), onSurface = Color(0xFFF1EFE8),
+        ) else base.copy(
+            primary = Color(0xFF2C2C2A), onPrimary = Color.White,
+            primaryContainer = Color(0xFFD3D1C7), onPrimaryContainer = Color(0xFF2C2C2A),
+            background = Color(0xFFFAFAF8), surface = Color(0xFFF1EFE8),
+            surfaceVariant = Color(0xFFE6E4DC), onSurfaceVariant = Color(0xFF5F5E5A),
+            outline = Color(0xFFD3D1C7), outlineVariant = Color(0xFFDEDCD4),
+            onBackground = Color(0xFF2C2C2A), onSurface = Color(0xFF2C2C2A),
+        )
     }
 }
 
@@ -159,7 +205,17 @@ fun BitchatTheme(
         }
     }
 
-    CompositionLocalProvider(LocalBitchatPalette provides palette) {
+    // Perto: tamanho da letra escolhido nas configurações (36), por cima do tamanho do sistema.
+    val fontScale by com.bitchat.android.ui.PertoPrefs.fontScale.collectAsState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = remember(density, fontScale) {
+        androidx.compose.ui.unit.Density(density.density, density.fontScale * fontScale)
+    }
+
+    CompositionLocalProvider(
+        LocalBitchatPalette provides palette,
+        androidx.compose.ui.platform.LocalDensity provides scaledDensity
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

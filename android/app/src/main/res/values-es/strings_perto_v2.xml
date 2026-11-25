@@ -153,4 +153,116 @@
     <string name="perto_st_13">¿Café?</string>
     <string name="perto_st_14">¡Qué temazo!</string>
     <string name="perto_st_15">¡Felicidades!</string>
+
+    <!-- Cerca y radar (21–28) -->
+    <string name="perto_friend_left">%1$s salió del alcance</string>
+    <string name="perto_radar_all">Todos</string>
+    <string name="perto_radar_friends">Solo amigos</string>
+    <string name="perto_verified">Verificado con código QR</string>
+    <string name="perto_today_title">Estuvo cerca hoy (%1$d)</string>
+    <string name="perto_find_sound">Sonido de frío o caliente</string>
+    <string name="perto_findme_request">¡%1$s te está buscando! Toca para avisar que estás aquí.</string>
+    <string name="perto_findme_ask">🔔 Hacer sonar su teléfono</string>
+    <string name="perto_findme_sent">Pedido enviado ✓</string>
+    <string name="perto_findme_here">¡Estoy aquí! 👋</string>
+    <string name="perto_findme_title">%1$s te está buscando</string>
+    <string name="perto_findme_body">Tu teléfono está sonando para que te encuentre por el sonido. Responde para avisar que lo viste.</string>
+    <string name="perto_findme_reply">Estoy aquí</string>
+    <string name="perto_findme_stop">Parar el sonido</string>
+    <string name="perto_settings_nearby">Cerca y radar</string>
+    <string name="perto_departure">Avisar cuando un amigo salga del alcance</string>
+    <string name="perto_departure_hint">Solo amigos fijos, después de 45 segundos sin señal.</string>
+    <string name="perto_discreet">Modo discreto</string>
+    <string name="perto_discreet_hint">Tu nombre aparece como “anon” para todos. El Bluetooth sigue funcionando, así que tu teléfono todavía aparece en el radar de los demás.</string>
+
+    <!-- Seguridad (29–34) -->
+    <string name="perto_settings_privacy">Privacidad y bloqueo</string>
+    <string name="perto_notif_hidden">Mensaje nuevo</string>
+    <string name="perto_hide_notif">Ocultar el texto en las notificaciones</string>
+    <string name="perto_hide_notif_hint">La notificación solo dice “Mensaje nuevo”.</string>
+    <string name="perto_lock">Bloquear Perto con PIN</string>
+    <string name="perto_lock_hint">Pide el PIN al abrir y después de 30 segundos fuera de la app.</string>
+    <string name="perto_lock_setup_hint">Elige un PIN de 4 a 8 números. Si lo olvidas, solo desinstalando la app.</string>
+    <string name="perto_lock_bio">Abrir con la huella</string>
+    <string name="perto_lock_bio_title">Abrir Perto</string>
+    <string name="perto_lock_title">Escribe tu PIN</string>
+    <string name="perto_lock_wrong">PIN incorrecto</string>
+    <string name="perto_lock_delete">Borrar</string>
+    <string name="perto_lock_open">Abrir</string>
+    <string name="perto_lock_pin">PIN</string>
+    <string name="perto_lock_pin_again">Repite el PIN</string>
+    <string name="perto_panic_pin">PIN de pánico</string>
+    <string name="perto_panic_pin_hint">Un segundo PIN: si alguien te obliga a abrir la app, escribir este borra todo y Perto abre vacío.</string>
+    <string name="perto_panic_pin_setup_hint">Tiene que ser distinto del PIN normal. Escribir este PIN en la pantalla de bloqueo borra todos los chats y contactos.</string>
+    <string name="perto_panic_pin_same">El PIN de pánico tiene que ser distinto del PIN normal.</string>
+    <string name="perto_emergency_choose">Elegir contacto de emergencia</string>
+    <string name="perto_emergency_set">Contacto de emergencia: %1$s</string>
+    <string name="perto_emergency_title">Contacto de emergencia</string>
+    <string name="perto_emergency_hint">Cuando envías una alerta, también va en privado a esta persona (incluso fuera del alcance, cuando se pueda).</string>
+    <string name="perto_emergency_empty">Fija a un amigo (estrella) y deja que se acerque una vez para que aparezca aquí.</string>
+    <string name="perto_emergency_remove">Sin contacto</string>
+    <string name="perto_emergency_also">También va en privado a %1$s.</string>
+    <string name="perto_sos_repeat">Repetir cada 5 minutos hasta que lo pare</string>
+    <string name="perto_sos_active">SOS activo: “%1$s” · próximo en %2$d:%3$02d</string>
+    <string name="perto_sos_stop">PARAR</string>
+
+    <!-- Apariencia (35–41) -->
+    <string name="perto_settings_look">Apariencia</string>
+    <string name="perto_color_blue">Azul</string>
+    <string name="perto_color_pink">Rosa</string>
+    <string name="perto_color_black">Negro</string>
+    <string name="perto_font_size">Tamaño de letra</string>
+    <string name="perto_wallpaper">Fondo de los chats</string>
+    <string name="perto_wall_none">Liso</string>
+    <string name="perto_wall_dots">Puntos</string>
+    <string name="perto_wall_waves">Ondas</string>
+    <string name="perto_wall_gradient">Degradado</string>
+    <string name="perto_bubble_colors">Color fuerte para cada amigo</string>
+    <string name="perto_bubble_colors_hint">Las burbujas de cada persona quedan con su color bien vivo.</string>
+    <string name="perto_compact">Lista de chats compacta</string>
+    <string name="perto_widget_hint">Consejo: mantén pulsada la pantalla de inicio, toca Widgets y elige Perto para ver cuánta gente está cerca.</string>
+    <string name="perto_widget_name">Perto: quién está cerca</string>
+    <string name="perto_widget_description">Muestra cuántas personas con Perto están en el alcance.</string>
+    <plurals name="perto_widget_people">
+        <item quantity="one">persona cerca</item>
+        <item quantity="many">personas cerca</item>
+        <item quantity="other">personas cerca</item>
+    </plurals>
+    <plurals name="perto_widget_friends">
+        <item quantity="one">%d amigo</item>
+        <item quantity="many">%d amigos</item>
+        <item quantity="other">%d amigos</item>
+    </plurals>
+
+    <!-- Práctico (46–50) -->
+    <string name="perto_settings_practical">Práctico</string>
+    <string name="perto_tut_1_title">Chatea sin internet</string>
+    <string name="perto_tut_1_body">Perto usa el Bluetooth para hablar con quien está cerca (unos 30 a 100 metros). Los mensajes saltan de teléfono en teléfono hasta llegar.</string>
+    <string name="perto_tut_2_title">Mira quién está cerca</string>
+    <string name="perto_tut_2_body">En la pestaña Cerca aparece el radar. Toca a alguien para chatear o el objetivo para encontrarlo con el “frío o caliente”.</string>
+    <string name="perto_tut_3_title">Fija a tus amigos</string>
+    <string name="perto_tut_3_body">Toca la estrella para fijar a un amigo. Perto avisa cuando se acerca y guarda el chat.</string>
+    <string name="perto_tut_4_title">En caso de emergencia</string>
+    <string name="perto_tut_4_body">El megáfono naranja envía una alerta con vibración fuerte a todos en el alcance. En Ajustes puedes bloquear la app y borrar todo.</string>
+    <string name="perto_tut_next">Siguiente</string>
+    <string name="perto_tut_start">Empezar</string>
+    <string name="perto_tut_skip">Saltar</string>
+    <string name="perto_tut_again">Ver el tutorial otra vez</string>
+    <string name="perto_stats_title">Tus estadísticas</string>
+    <string name="perto_stats_met">Personas que encontraste</string>
+    <string name="perto_stats_today">Encontradas hoy</string>
+    <string name="perto_stats_sent">Mensajes enviados</string>
+    <string name="perto_stats_received">Mensajes recibidos</string>
+    <string name="perto_stats_since">Contando desde %1$s. Queda solo en este teléfono.</string>
+    <string name="perto_queue_action">⏳ Enviar cuando llegue %1$s</string>
+    <string name="perto_queue_pending">%1$d mensaje(s) esperando a que %2$s se acerque</string>
+    <string name="perto_queue_delivered">Mensaje entregado a %1$s</string>
+    <string name="perto_battery">Ahorro de batería</string>
+    <string name="perto_battery_hint">Busca personas con menos frecuencia. Gasta menos batería, pero puede tardar más en notar quién llegó.</string>
+    <string name="perto_backup_export">Guardar los chats en un archivo</string>
+    <string name="perto_backup_import">Restaurar chats desde un archivo</string>
+    <string name="perto_backup_hint">Solo los textos entran en el archivo (sin fotos ni audios). El archivo no tiene contraseña: guárdalo en un lugar seguro.</string>
+    <string name="perto_backup_saved">Chats guardados en el archivo</string>
+    <string name="perto_backup_error">No se pudo leer o guardar el archivo</string>
+    <string name="perto_backup_restored">%1$d mensajes restaurados</string>
 </resources>

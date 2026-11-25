@@ -382,7 +382,9 @@ fun MessagesList(
 
     val layoutDirection = LocalLayoutDirection.current
     val pinned = remember(pertoKey, pertoRevision) { pertoKey?.let { PertoLocal.pinnedIn(it) } }
-    Box(modifier) {
+    // Perto: papel de parede das conversas (39).
+    val wallpaper by PertoPrefs.wallpaper.collectAsState()
+    Box(modifier.then(pertoWallpaperModifier(wallpaper))) {
     LazyColumn(
         state = listState,
         // Wider side gutters than the old 12.dp: the redesign trades a little line length for
@@ -1123,6 +1125,10 @@ private fun BubbleTextMessageLayout(
     val authorColor = remember(message, isSelf, palette) {
         if (isSelf) palette.accentOrange else colorForPeer(peerIdentityForMessage(message), palette)
     }
+    // Perto: "cor de balão por amigo" (40) deixa a cor de cada pessoa bem mais forte.
+    val strongColors by PertoPrefs.bubbleColors.collectAsState()
+    val bubbleBgAlpha = if (strongColors) 0.38f else ChatVisualTokens.BubbleBackgroundAlpha
+    val bubbleBorderAlpha = if (strongColors) 0.75f else ChatVisualTokens.BubbleBorderAlpha
 
     val corner = ChatVisualTokens.BubbleCornerRadius
     val tail = ChatVisualTokens.BubbleTailRadius
@@ -1176,11 +1182,11 @@ private fun BubbleTextMessageLayout(
                     .widthIn(max = maxBubbleWidth)
                     .border(
                         width = 1.dp,
-                        color = authorColor.copy(alpha = ChatVisualTokens.BubbleBorderAlpha),
+                        color = authorColor.copy(alpha = bubbleBorderAlpha),
                         shape = bubbleShape
                     )
                     .background(
-                        color = authorColor.copy(alpha = ChatVisualTokens.BubbleBackgroundAlpha),
+                        color = authorColor.copy(alpha = bubbleBgAlpha),
                         shape = bubbleShape
                     )
                     .padding(

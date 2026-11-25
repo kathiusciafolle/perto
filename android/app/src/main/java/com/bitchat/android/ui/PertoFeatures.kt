@@ -245,6 +245,95 @@ object PertoLocal {
     fun isPublished(id: String) = id in set(K_PUBLISHED)
     fun setPublished(id: String) = put(K_PUBLISHED, set(K_PUBLISHED) + id)
 
+    // ── Quem esteve perto hoje (25) e estatísticas (47) ──────────────────────
+    private const val K_ENCOUNTERS = "encounters_today"
+    private const val K_ENCOUNTER_DAY = "encounters_day"
+    private const val K_MET = "people_met"
+    private const val K_SENT = "count_sent"
+    private const val K_RECEIVED = "count_received"
+    private const val K_FIRST_USE = "first_use"
+
+    data class Encounter(val key: String, val nickname: String, val firstMillis: Long, val lastMillis: Long)
+
+    private fun today(): String = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+
+    fun encountersToday(): List<Encounter> {
+        val p = prefs ?: return emptyList()
+        if (p.getString(K_ENCOUNTER_DAY, "") != today()) return emptyList()
+        return readMap(p, K_ENCOUNTERS).mapNotNull { (k, v) ->
+            val parts = v.split('|', limit = 3)
+            if (parts.size < 3) null else Encounter(k, parts[2], parts[0].toLongOrNull() ?: 0, parts[1].toLongOrNull() ?: 0)
+        }.sortedByDescending { it.lastMillis }
+    }
+
+    /** Anota quem está no alcance agora: [seen] = (identidade, apelido). */
+    fun recordEncounters(seen: List<Pair<String, String>>, now: Long = System.currentTimeMillis()) {
+        val p = prefs ?: return
+        if (seen.isEmpty()) return
+        val day = today()
+        val current = if (p.getString(K_ENCOUNTER_DAY, "") == day) readMap(p, K_ENCOUNTERS).toMutableMap() else mutableMapOf()
+        for ((key, nick) in seen) {
+            val first = current[key]?.substringBefore('|')?.toLongOrNull() ?: now
+            current[key] = "$first|$now|${nick.ifBlank { current[key]?.split('|', limit = 3)?.getOrNull(2).orEmpty() }}"
+        }
+        val met = p.getStringSet(K_MET, emptySet()).orEmpty() + seen.map { it.first }
+        p.edit()
+            .putString(K_ENCOUNTER_DAY, day)
+            .putString(K_ENCOUNTERS, JSONObject(current as Map<*, *>).toString())
+            .putStringSet(K_MET, met)
+            .apply()
+        bump()
+    }
+
+    fun peopleMet(): Int = prefs?.getStringSet(K_MET, emptySet())?.size ?: 0
+    fun messagesSent(): Long = prefs?.getLong(K_SENT, 0) ?: 0
+    fun messagesReceived(): Long = prefs?.getLong(K_RECEIVED, 0) ?: 0
+    fun firstUseMillis(): Long {
+        val p = prefs ?: return System.currentTimeMillis()
+        val v = p.getLong(K_FIRST_USE, 0)
+        if (v > 0) return v
+        val now = System.currentTimeMillis()
+        p.edit().putLong(K_FIRST_USE, now).apply()
+        return now
+    }
+
+    fun countMessages(sent: Int, received: Int) {
+        val p = prefs ?: return
+        if (sent == 0 && received == 0) return
+        p.edit()
+            .putLong(K_SENT, p.getLong(K_SENT, 0) + sent)
+            .putLong(K_RECEIVED, p.getLong(K_RECEIVED, 0) + received)
+            .apply()
+    }
+
+    // ── Mandar quando chegar (48) ────────────────────────────────────────────
+    private const val K_QUEUE = "send_on_arrival"
+
+    data class Queued(val id: String, val fingerprint: String, val name: String, val text: String, val atMillis: Long)
+
+    fun queued(): List<Queued> = runCatching {
+        val arr = JSONArray(prefs?.getString(K_QUEUE, "[]") ?: "[]")
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Queued(o.getString("id"), o.getString("fp"), o.optString("name"), o.getString("text"), o.optLong("at"))
+        }
+    }.getOrDefault(emptyList())
+
+    fun queuedFor(fingerprint: String) = queued().filter { it.fingerprint.equals(fingerprint, ignoreCase = true) }
+
+    private fun writeQueue(list: List<Queued>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("fp", it.fingerprint).put("name", it.name).put("text", it.text).put("at", it.atMillis)) }
+        prefs?.edit()?.putString(K_QUEUE, arr.toString())?.apply()
+        bump()
+    }
+
+    fun enqueue(fingerprint: String, name: String, text: String) {
+        writeQueue(queued() + Queued(java.util.UUID.randomUUID().toString(), fingerprint.lowercase(), name, text, System.currentTimeMillis()))
+    }
+
+    fun removeQueued(id: String) = writeQueue(queued().filterNot { it.id == id })
+
     /** Usado no "Apagar tudo". */
     fun clearAll(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
