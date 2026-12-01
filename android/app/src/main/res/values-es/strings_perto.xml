@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Perto: textos de las pantallas propias de Perto (pestañas, radar, alertas, encuestas, ajustes). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="perto_tab_chats">Chats</string>
+    <string name="perto_tab_nearby">Cerca</string>
+    <string name="perto_tab_board">Muro</string>
+
+    <string name="perto_a_friend">Un amigo</string>
+    <string name="perto_friend_arrived">%1$s está cerca</string>
+    <string name="perto_alert_from">Alerta de %1$s: %2$s</string>
+    <string name="perto_view">Ver</string>
+    <string name="perto_cd_send_alert">Enviar alerta urgente</string>
+    <string name="perto_cancel">Cancelar</string>
+    <string name="perto_close">Cerrar</string>
+    <string name="perto_done">Listo</string>
+
+    <string name="perto_audio">🎤 Audio</string>
+    <string name="perto_photo">📷 Foto</string>
+    <string name="perto_file">📎 Archivo</string>
+    <string name="perto_you_prefix">Tú: %1$s</string>
+    <string name="perto_yesterday">ayer</string>
+    <string name="perto_no_chats_title">Aún no hay chats</string>
+    <string name="perto_no_chats_body">Abre la pestaña Cerca para ver quién está al alcance del Bluetooth y empezar un chat.</string>
+    <string name="perto_no_chats_action">Ver quién está cerca</string>
+    <string name="perto_section_friends">Amigos fijos</string>
+    <string name="perto_section_others">Otros chats</string>
+    <string name="perto_search_hint">Buscar chats</string>
+    <string name="perto_search_empty">No se encontró nada para “%1$s”</string>
+
+    <string name="perto_dist_relay">lejos · a través de otra persona</string>
+    <string name="perto_dist_measuring">al alcance · midiendo señal</string>
+    <string name="perto_dist_very_close">muy cerca</string>
+    <string name="perto_dist_close">cerca</string>
+    <string name="perto_dist_medium">media</string>
+    <string name="perto_dist_far">lejos</string>
+    <string name="perto_radar_searching">Buscando personas con Perto…</string>
+    <plurals name="perto_radar_count">
+        <item quantity="one">%d persona al alcance</item>
+        <item quantity="many">%d personas al alcance</item>
+        <item quantity="other">%d personas al alcance</item>
+    </plurals>
+    <string name="perto_radar_empty_title">Nadie al alcance todavía</string>
+    <string name="perto_radar_empty_body">Cuando alguien con Perto se acerque (unos 30 a 100 metros), aparecerá aquí en el radar. Mantén el Bluetooth encendido.</string>
+    <string name="perto_cd_unpin">Quitar de amigos fijos</string>
+    <string name="perto_cd_pin">Fijar como amigo</string>
+    <string name="perto_cd_find">Encontrar a %1$s</string>
+    <string name="perto_cd_chat">Chatear con %1$s</string>
+    <string name="perto_last_seen_title">Amigos fuera de alcance</string>
+    <string name="perto_last_seen">visto %1$s</string>
+
+    <string name="perto_your_friend">tu amigo</string>
+    <string name="perto_find_out">Fuera de alcance… camina un poco</string>
+    <string name="perto_find_measuring">Conectado, midiendo la señal…</string>
+    <string name="perto_find_hot">¡Te quemas! Está a tu lado</string>
+    <string name="perto_find_warm">¡Caliente!</string>
+    <string name="perto_find_lukewarm">Tibio</string>
+    <string name="perto_find_cold">Frío</string>
+    <string name="perto_find_freezing">Helado</string>
+    <string name="perto_find_hint">Camina por el lugar: el teléfono vibra más rápido cuanto más cerca estés. Las paredes y las personas en medio debilitan la señal.</string>
+    <string name="perto_find_signal">Señal: %1$d dBm</string>
+
+    <string name="perto_alert_title">Enviar alerta</string>
+    <string name="perto_alert_hint">Llega a todos los que tienen Perto al alcance, con una vibración fuerte.</string>
+    <string name="perto_alert_opt1">Me perdí, ¿alguien me ayuda a encontrar al grupo?</string>
+    <string name="perto_alert_opt2">¡Necesito ayuda ahora!</string>
+    <string name="perto_alert_opt3">Estoy bien, solo aviso dónde estoy.</string>
+    <string name="perto_alert_opt4">Nos vamos, nos vemos en la salida.</string>
+    <string name="perto_alert_other">Escribir otro…</string>
+    <string name="perto_alert_error">Escribe la alerta primero</string>
+
+    <string name="perto_react_title">Reaccionar</string>
+    <string name="perto_react_more">Más opciones</string>
+    <string name="perto_poll_by">Encuesta de %1$s</string>
+    <string name="perto_poll_tap_to_vote">Toca una opción para votar · votos: %1$d</string>
+    <string name="perto_poll_votes">Votos: %1$d · toca para cambiar</string>
+    <string name="perto_poll_create">Nueva encuesta</string>
+    <string name="perto_poll_create_hint">Va al Muro para que todos los que están cerca puedan votar.</string>
+    <string name="perto_poll_question">Pregunta</string>
+    <string name="perto_poll_option">Opción %1$d</string>
+    <string name="perto_poll_add_option">+ Añadir opción</string>
+    <string name="perto_poll_error">Escribe la pregunta y al menos 2 opciones</string>
+    <string name="perto_poll_send">Enviar encuesta</string>
+
+    <string name="perto_settings_title">Ajustes</string>
+    <string name="perto_settings_profile">Tu nombre y emoji</string>
+    <string name="perto_profile_name">Nombre</string>
+    <string name="perto_profile_none">Ninguno</string>
+    <string name="perto_profile_hint">El emoji aparece en lugar de tus iniciales para todos los que usan Perto.</string>
+    <string name="perto_profile_save">Guardar nombre</string>
+    <string name="perto_settings_color">Color de la app</string>
+    <string name="perto_color_purple">Morado</string>
+    <string name="perto_color_teal">Verde agua</string>
+    <string name="perto_color_coral">Coral</string>
+    <string name="perto_settings_mode">Claro u oscuro</string>
+    <string name="perto_mode_auto">Automático</string>
+    <string name="perto_mode_light">Claro</string>
+    <string name="perto_mode_dark">Oscuro</string>
+    <string name="perto_settings_mural">El Muro muestra mensajes de</string>
+    <string name="perto_settings_mural_hint">Los más antiguos desaparecen solos de la pantalla.</string>
+    <string name="perto_mural_always">Siempre</string>
+    <string name="perto_mural_hours">Últimas %1$dh</string>
+    <string name="perto_settings_notices">Avisos</string>
+    <string name="perto_quiet">Modo silencioso</string>
+    <string name="perto_quiet_hint">No vibra ni avisa cuando llegan amigos. Las alertas urgentes siguen llegando.</string>
+    <string name="perto_settings_invite">Invitar amigos</string>
+    <string name="perto_invite_offline">Pasar Perto a un teléfono cercano (sin internet)</string>
+    <string name="perto_invite_link">Enviar enlace de descarga</string>
+    <string name="perto_invite_message">Uso Perto para chatear por Bluetooth, sin necesidad de internet. Descárgalo aquí: %1$s</string>
+    <string name="perto_invite_chooser">Invitar con</string>
+    <string name="perto_settings_security">Seguridad</string>
+    <string name="perto_add_qr">Añadir amigo con código QR</string>
+    <string name="perto_network">Red y personas conectadas</string>
+    <string name="perto_about">Acerca de Perto</string>
+    <string name="perto_panic">Borrar todo (emergencia)</string>
+    <string name="perto_panic_title">¿Borrar todo?</string>
+    <string name="perto_panic_body">Borra todos los chats, contactos fijos y tu identidad de este teléfono. No se puede deshacer.</string>
+    <string name="perto_panic_confirm">Borrar todo</string>
+</resources>

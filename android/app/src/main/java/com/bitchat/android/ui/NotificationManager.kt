@@ -199,7 +199,8 @@ class NotificationManager(
         val notification = PendingNotification(
             senderPeerID = conversationID,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            // Perto: tira as marquinhas do Perto e, se a pessoa pediu, esconde o texto.
+            messageContent = PertoNotificationText.forNotification(context, messageContent),
             timestamp = System.currentTimeMillis()
         )
 
@@ -749,7 +750,7 @@ class NotificationManager(
         val notification = PendingNotification(
             senderPeerID = senderPeerID ?: meshMentionKey,
             senderNickname = senderNickname,
-            messageContent = messageContent,
+            messageContent = PertoNotificationText.forNotification(context, messageContent),
             timestamp = System.currentTimeMillis()
         )
 

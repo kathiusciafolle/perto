@@ -46,13 +46,12 @@ internal class GitHubReleaseClient(
         private const val USER_AGENT = "Perto-Android"
 
         /** Perto: nome do APK universal nas releases do Perto. */
-        private const val PERTO_UNIVERSAL_APK = "Perto.apk"
+        internal const val PERTO_UNIVERSAL_ASSET = "Perto.apk"
 
         private val SOURCE = ApkDownloadSource(
             id = DefaultApkDownloadSources.GITHUB_ID,
             displayName = "GitHub Releases",
-            latestApkUrl = "https://github.com/kathiusciafolle/perto/releases/latest/download/" +
-                PERTO_UNIVERSAL_APK
+            latestApkUrl = "https://github.com/kathiusciafolle/perto/releases/latest/download/Perto.apk"
         )
 
         internal fun parseRelease(jsonString: String): Release? = runCatching {
@@ -67,7 +66,7 @@ internal class GitHubReleaseClient(
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
                 val universal = name.contains("universal", ignoreCase = true) ||
-                    name.equals(PERTO_UNIVERSAL_APK, ignoreCase = true)
+                    name.equals(PERTO_UNIVERSAL_ASSET, ignoreCase = true)
                 if (universal &&
                     name.endsWith(".apk", ignoreCase = true) &&
                     url.startsWith("https://")
